@@ -16,6 +16,7 @@ import {
   Boxes,
   Pencil,
   Trash2,
+  Download,
 } from "lucide-react";
 import "./App.css";
 
@@ -69,6 +70,7 @@ const navigation = [
   { name: "Suppliers", icon: Truck },
   { name: "Inventory History", icon: History },
   { name: "Low Stock Alerts", icon: AlertTriangle },
+  { name: "Inventory Reports", icon: TrendingUp },
 ];
 const emptyProduct = {
   name: "",
@@ -111,6 +113,18 @@ function App() {
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [historyReloadKey, setHistoryReloadKey] = useState(0);
+  const [inventoryReport, setInventoryReport] = useState(null);
+  const [isInventoryReportLoading, setIsInventoryReportLoading] = useState(false);
+  const [inventoryReportError, setInventoryReportError] = useState("");
+  const [reportDates, setReportDates] = useState({
+    startDate: "",
+    endDate: "",
+  });
+  const [appliedReportDates, setAppliedReportDates] = useState({
+    startDate: "",
+    endDate: "",
+  });
+  const [reportReloadKey, setReportReloadKey] = useState(0);
   const [alerts, setAlerts] = useState([]);
   const [isAlertsLoading, setIsAlertsLoading] = useState(false);
   const [alertsError, setAlertsError] = useState("");
@@ -228,6 +242,57 @@ function App() {
   }, [activePage, historyReloadKey]);
 
   useEffect(() => {
+    if (activePage !== "Inventory Reports") {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    async function loadInventoryReport() {
+      setIsInventoryReportLoading(true);
+      setInventoryReportError("");
+
+      try {
+        const params = new URLSearchParams();
+        if (appliedReportDates.startDate) {
+          params.set("startDate", appliedReportDates.startDate);
+        }
+        if (appliedReportDates.endDate) {
+          params.set("endDate", appliedReportDates.endDate);
+        }
+
+        const query = params.toString();
+        const reportData = await fetchApiData(
+          `/reports${query ? `?${query}` : ""}`,
+          { signal: controller.signal }
+        );
+
+        if (
+          !reportData ||
+          !Array.isArray(reportData.products) ||
+          !reportData.movementSummary
+        ) {
+          throw new Error("The StockPulse server returned invalid report data.");
+        }
+
+        setInventoryReport(reportData);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setInventoryReportError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsInventoryReportLoading(false);
+        }
+      }
+    }
+
+    loadInventoryReport();
+
+    return () => controller.abort();
+  }, [activePage, appliedReportDates, reportReloadKey]);
+
+  useEffect(() => {
     if (activePage !== "Low Stock Alerts") {
       return undefined;
     }
@@ -334,6 +399,145 @@ function App() {
 
   function retryLoadingData() {
     setReloadKey((key) => key + 1);
+  }
+
+  function applyReportDateRange(event) {
+    event.preventDefault();
+    setInventoryReportError("");
+
+    if (
+      reportDates.startDate &&
+      reportDates.endDate &&
+      reportDates.startDate > reportDates.endDate
+    ) {
+      setInventoryReportError("Start date must be on or before end date.");
+      return;
+    }
+
+    setAppliedReportDates({ ...reportDates });
+    setReportReloadKey((key) => key + 1);
+  }
+
+  function resetReportDateRange() {
+    const emptyDates = { startDate: "", endDate: "" };
+    setReportDates(emptyDates);
+    setAppliedReportDates(emptyDates);
+    setInventoryReportError("");
+    setReportReloadKey((key) => key + 1);
+  }
+
+  function exportInventoryReportCsv() {
+    if (!inventoryReport) {
+      return;
+    }
+
+    const csvValue = (value) =>
+      `"${String(value ?? "").replaceAll('"', '""')}"`;
+    const { movementSummary } = inventoryReport;
+    const rows = [
+      [
+        "Report Section",
+        "Metric",
+        "SKU",
+        "Product",
+        "Category",
+        "Quantity",
+        "Unit Price",
+        "Value",
+        "Movement Count",
+        "Movement Quantity",
+        "Start Date",
+        "End Date",
+      ],
+      [
+        "Current Valuation",
+        "Total Inventory Value",
+        "",
+        "",
+        "",
+        "",
+        "",
+        inventoryReport.totalInventoryValue,
+        "",
+        "",
+        "",
+        "",
+      ],
+      [
+        "Movement Summary",
+        "Total Movements",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        movementSummary.totalMovements,
+        "",
+        appliedReportDates.startDate || "All dates",
+        appliedReportDates.endDate || "All dates",
+      ],
+      [
+        "Movement Summary",
+        "Stock IN",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        movementSummary.movementCountIn,
+        movementSummary.totalQuantityIn,
+        appliedReportDates.startDate || "All dates",
+        appliedReportDates.endDate || "All dates",
+      ],
+      [
+        "Movement Summary",
+        "Stock OUT",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        movementSummary.movementCountOut,
+        movementSummary.totalQuantityOut,
+        appliedReportDates.startDate || "All dates",
+        appliedReportDates.endDate || "All dates",
+      ],
+      ...inventoryReport.products.map((product) => [
+        "Current Product Valuation",
+        "Inventory Value",
+        product.sku,
+        product.name,
+        product.category,
+        product.quantity,
+        product.unitPrice,
+        product.inventoryValue,
+        "",
+        "",
+        "",
+        "",
+      ]),
+    ];
+
+    const csvContent = `\uFEFF${rows
+      .map((row) => row.map(csvValue).join(","))
+      .join("\r\n")}`;
+    const blob = new Blob([csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const start = appliedReportDates.startDate || "all";
+    const end = appliedReportDates.endDate || "all";
+
+    link.href = downloadUrl;
+    link.download = `stockpulse-inventory-report-${start}-to-${end}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
   }
 
   function openEditProduct(product) {
@@ -824,21 +1028,37 @@ function App() {
               </p>
             </div>
 
-            <button
-              className="primary-btn"
-              onClick={() => {
-                setSuccessMessage("");
-                if (activePage === "Suppliers") {
-                  openSupplierForm();
-                } else {
-                  setSubmitError("");
-                  setShowModal(true);
+            {activePage === "Inventory Reports" ? (
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={exportInventoryReportCsv}
+                disabled={
+                  !inventoryReport ||
+                  isInventoryReportLoading ||
+                  Boolean(inventoryReportError)
                 }
-              }}
-            >
-              <Plus size={18} />
-              {activePage === "Suppliers" ? "Add Supplier" : "Add Product"}
-            </button>
+              >
+                <Download size={17} />
+                Export CSV
+              </button>
+            ) : (
+              <button
+                className="primary-btn"
+                onClick={() => {
+                  setSuccessMessage("");
+                  if (activePage === "Suppliers") {
+                    openSupplierForm();
+                  } else {
+                    setSubmitError("");
+                    setShowModal(true);
+                  }
+                }}
+              >
+                <Plus size={18} />
+                {activePage === "Suppliers" ? "Add Supplier" : "Add Product"}
+              </button>
+            )}
           </div>
 
           {(isLoading || loadError) && (
@@ -912,7 +1132,161 @@ function App() {
           )}
 
           {/* PRODUCTS */}
-          {activePage === "Inventory History" ? (
+          {activePage === "Inventory Reports" ? (
+            <section className="products-card reports-card">
+              <div className="section-header">
+                <div>
+                  <h3>Inventory Reports</h3>
+                  <p>
+                    Valuation is current; movement totals use the selected date range.
+                  </p>
+                </div>
+              </div>
+
+              <form className="report-filters" onSubmit={applyReportDateRange}>
+                <label>
+                  Start date
+                  <input
+                    type="date"
+                    value={reportDates.startDate}
+                    max={reportDates.endDate || undefined}
+                    onChange={(event) =>
+                      setReportDates({
+                        ...reportDates,
+                        startDate: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  End date
+                  <input
+                    type="date"
+                    value={reportDates.endDate}
+                    min={reportDates.startDate || undefined}
+                    onChange={(event) =>
+                      setReportDates({
+                        ...reportDates,
+                        endDate: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <div className="report-filter-actions">
+                  <button type="submit" className="primary-btn">
+                    Apply Dates
+                  </button>
+                  <button
+                    type="button"
+                    className="cancel-btn"
+                    onClick={resetReportDateRange}
+                  >
+                    Reset
+                  </button>
+                </div>
+              </form>
+
+              {inventoryReportError && (
+                <div className="data-status data-error report-status" role="alert">
+                  <span>{inventoryReportError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setReportReloadKey((key) => key + 1)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {isInventoryReportLoading && (
+                <p className="empty-state" role="status">
+                  Loading inventory report...
+                </p>
+              )}
+
+              {!isInventoryReportLoading &&
+                !inventoryReportError &&
+                inventoryReport && (
+                  <>
+                    <div className="report-summary">
+                      <article className="report-metric report-value">
+                        <span>Current Inventory Value</span>
+                        <strong>
+                          {currency(inventoryReport.totalInventoryValue)}
+                        </strong>
+                        <small>Based on current quantity × unit price</small>
+                      </article>
+                      <article className="report-metric">
+                        <span>Stock IN</span>
+                        <strong>
+                          {inventoryReport.movementSummary.totalQuantityIn} units
+                        </strong>
+                        <small>
+                          {inventoryReport.movementSummary.movementCountIn} movements
+                        </small>
+                      </article>
+                      <article className="report-metric">
+                        <span>Stock OUT</span>
+                        <strong>
+                          {inventoryReport.movementSummary.totalQuantityOut} units
+                        </strong>
+                        <small>
+                          {inventoryReport.movementSummary.movementCountOut} movements
+                        </small>
+                      </article>
+                      <article className="report-metric">
+                        <span>Total Movements</span>
+                        <strong>
+                          {inventoryReport.movementSummary.totalMovements}
+                        </strong>
+                        <small>
+                          {appliedReportDates.startDate || appliedReportDates.endDate
+                            ? `${appliedReportDates.startDate || "Any date"} to ${appliedReportDates.endDate || "Any date"}`
+                            : "All recorded dates"}
+                        </small>
+                      </article>
+                    </div>
+
+                    <div className="report-table-heading">
+                      <h4>Product-wise Current Valuation</h4>
+                      <p>
+                        {inventoryReport.products.length} products · current stock value
+                      </p>
+                    </div>
+                    {inventoryReport.products.length === 0 ? (
+                      <p className="empty-state">No products available to value.</p>
+                    ) : (
+                      <div className="table-container">
+                        <table className="report-table">
+                          <thead>
+                            <tr>
+                              <th>PRODUCT</th>
+                              <th>SKU</th>
+                              <th>CATEGORY</th>
+                              <th>QUANTITY</th>
+                              <th>UNIT PRICE</th>
+                              <th>STOCK VALUE</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {inventoryReport.products.map((product) => (
+                              <tr key={product._id}>
+                                <td>{product.name}</td>
+                                <td>{product.sku}</td>
+                                <td>{product.category}</td>
+                                <td>{product.quantity} units</td>
+                                <td>{currency(product.unitPrice)}</td>
+                                <td>{currency(product.inventoryValue)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+            </section>
+          ) : activePage === "Inventory History" ? (
             <section className="products-card">
               <div className="section-header">
                 <div>

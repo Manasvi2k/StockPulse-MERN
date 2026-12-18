@@ -116,6 +116,34 @@ function validateSupplier(body) {
   );
 }
 
+function parseReportDate(value, fieldName) {
+  if (value === undefined) {
+    return null;
+  }
+
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value)
+  ) {
+    const error = new Error(`${fieldName} must use YYYY-MM-DD format`);
+    error.status = 400;
+    throw error;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+  ) {
+    const error = new Error(`${fieldName} is not a valid date`);
+    error.status = 400;
+    throw error;
+  }
+
+  return date;
+}
+
 // HEALTH CHECK
 
 app.get("/api/health", (req, res) => {
@@ -519,6 +547,101 @@ app.get(
       success: true,
       count: history.length,
       data: history,
+    });
+  })
+);
+
+// INVENTORY REPORTS
+
+app.get(
+  "/api/reports",
+  asyncHandler(async (req, res) => {
+    const startDate = parseReportDate(req.query.startDate, "startDate");
+    const endDate = parseReportDate(req.query.endDate, "endDate");
+    const movementFilter = {};
+
+    if (startDate && endDate && startDate > endDate) {
+      return res.status(400).json({
+        success: false,
+        message: "startDate must be on or before endDate",
+      });
+    }
+
+    if (startDate || endDate) {
+      movementFilter.createdAt = {};
+
+      if (startDate) {
+        movementFilter.createdAt.$gte = startDate;
+      }
+
+      if (endDate) {
+        endDate.setUTCHours(23, 59, 59, 999);
+        movementFilter.createdAt.$lte = endDate;
+      }
+    }
+
+    const [products, movementGroups] = await Promise.all([
+      Product.find()
+        .select("name sku category quantity price")
+        .sort({ name: 1 }),
+      StockMovement.aggregate([
+        { $match: movementFilter },
+        {
+          $group: {
+            _id: "$type",
+            count: { $sum: 1 },
+            quantity: { $sum: "$quantity" },
+          },
+        },
+      ]),
+    ]);
+
+    const productValuations = products.map((product) => ({
+      _id: product._id,
+      name: product.name,
+      sku: product.sku,
+      category: product.category,
+      quantity: product.quantity,
+      unitPrice: product.price,
+      inventoryValue: product.quantity * product.price,
+    }));
+
+    const movementSummary = {
+      totalMovements: 0,
+      totalQuantityIn: 0,
+      totalQuantityOut: 0,
+      movementCountIn: 0,
+      movementCountOut: 0,
+    };
+
+    for (const group of movementGroups) {
+      if (group._id === "IN") {
+        movementSummary.totalQuantityIn = group.quantity;
+        movementSummary.movementCountIn = group.count;
+      } else if (group._id === "OUT") {
+        movementSummary.totalQuantityOut = group.quantity;
+        movementSummary.movementCountOut = group.count;
+      }
+    }
+
+    movementSummary.totalMovements =
+      movementSummary.movementCountIn + movementSummary.movementCountOut;
+
+    res.json({
+      success: true,
+      data: {
+        valuationType: "current",
+        totalInventoryValue: productValuations.reduce(
+          (total, product) => total + product.inventoryValue,
+          0
+        ),
+        products: productValuations,
+        movementSummary: {
+          ...movementSummary,
+          startDate: req.query.startDate || null,
+          endDate: req.query.endDate || null,
+        },
+      },
     });
   })
 );
