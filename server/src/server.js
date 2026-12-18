@@ -1,6 +1,10 @@
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
+const cookieParser = require("cookie-parser");
+const User = require("./models/User");
+const authRouter = require("./routes/auth");
+const requireAuth = require("./middleware/requireAuth");
 
 require("dotenv").config();
 
@@ -18,10 +22,23 @@ const PORT = process.env.PORT || 5000;
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
+    credentials: true,
   })
 );
 
 app.use(express.json({ limit: "100kb" }));
+app.use(cookieParser());
+
+const clientOrigin = process.env.CLIENT_URL || "http://localhost:5173";
+
+app.use((req, res, next) => {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.get("origin") !== clientOrigin) {
+    return res.status(403).json({ success: false, message: "Request origin not allowed." });
+  }
+  next();
+});
+
+app.use("/api/auth", authRouter);
 
 // ASYNC ERROR HANDLER
 
@@ -156,6 +173,14 @@ app.get("/api/health", (req, res) => {
         ? "connected"
         : "disconnected",
   });
+});
+
+// PROTECT INVENTORY API ROUTES
+
+app.use("/api", (req, res, next) => {
+  if (req.path === "/health" || req.path === "/auth" || req.path.startsWith("/auth/")) return next();
+  if (req.method === "OPTIONS") return next();
+  return requireAuth(req, res, next);
 });
 
 // GET ALL PRODUCTS
@@ -1068,6 +1093,7 @@ app.use((err, req, res, next) => {
 
 async function startServer() {
   try {
+    if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is missing in .env");
     if (!process.env.MONGO_URI) {
       throw new Error("MONGO_URI is missing in .env");
     }
@@ -1080,6 +1106,7 @@ async function startServer() {
     // before accepting requests.
 
     await Promise.all([
+      User.init(),
       Product.init(),
       StockMovement.init(),
       Supplier.init(),

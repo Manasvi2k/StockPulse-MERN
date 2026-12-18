@@ -20,6 +20,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import "./App.css";
+import AuthScreen from "./AuthScreen";
 
 const API_BASE_URL = "http://localhost:5000/api";
 
@@ -27,7 +28,7 @@ async function fetchApiData(endpoint, options = {}) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, options);
+    response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, credentials: "include" });
   } catch (error) {
     if (error.name === "AbortError") {
       throw error;
@@ -111,6 +112,9 @@ const emptyPurchaseOrder = {
 };
 
 function App() {
+  const [user, setUser] = useState(null);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [sessionError, setSessionError] = useState("");
   const [products, setProducts] = useState([]);
   const [dashboard, setDashboard] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -178,6 +182,16 @@ function App() {
   const [selectedPurchaseOrderId, setSelectedPurchaseOrderId] = useState(null);
 
   useEffect(() => {
+    let active = true;
+    fetchApiData("/auth/me")
+      .then((sessionUser) => { if (active) setUser(sessionUser); })
+      .catch((error) => { if (active && error.status !== 401) setSessionError(error.message); })
+      .finally(() => { if (active) setIsCheckingSession(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!user) { setIsLoading(false); return undefined; }
     const controller = new AbortController();
 
     async function loadDashboardData() {
@@ -210,9 +224,10 @@ function App() {
     loadDashboardData();
 
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [user, reloadKey]);
 
   useEffect(() => {
+    if (!user) return undefined;
     if (activePage !== "Inventory History") {
       return undefined;
     }
@@ -257,9 +272,10 @@ function App() {
     loadHistory();
 
     return () => controller.abort();
-  }, [activePage, historyReloadKey]);
+  }, [activePage, historyReloadKey, user]);
 
   useEffect(() => {
+    if (!user) return undefined;
     if (activePage !== "Inventory Reports") {
       return undefined;
     }
@@ -308,9 +324,10 @@ function App() {
     loadInventoryReport();
 
     return () => controller.abort();
-  }, [activePage, appliedReportDates, reportReloadKey]);
+  }, [activePage, appliedReportDates, reportReloadKey, user]);
 
   useEffect(() => {
+    if (!user) return undefined;
     if (activePage !== "Low Stock Alerts") {
       return undefined;
     }
@@ -349,9 +366,10 @@ function App() {
     loadAlerts();
 
     return () => controller.abort();
-  }, [activePage, alertsReloadKey]);
+  }, [activePage, alertsReloadKey, user]);
 
   useEffect(() => {
+    if (!user) return undefined;
     if (!["Suppliers", "Purchase Orders"].includes(activePage)) {
       return undefined;
     }
@@ -386,9 +404,10 @@ function App() {
     loadSuppliers();
 
     return () => controller.abort();
-  }, [activePage, suppliersReloadKey]);
+  }, [activePage, suppliersReloadKey, user]);
 
   useEffect(() => {
+    if (!user) return undefined;
     if (activePage !== "Purchase Orders") {
       return undefined;
     }
@@ -423,7 +442,16 @@ function App() {
     loadPurchaseOrders();
 
     return () => controller.abort();
-  }, [activePage, purchaseOrdersReloadKey]);
+  }, [activePage, purchaseOrdersReloadKey, user]);
+
+  const handleLogout = async () => {
+    try {
+      await fetchApiData("/auth/logout", { method: "POST" });
+      setUser(null);
+    } catch (error) {
+      setSessionError(error.message);
+    }
+  };
 
   const purchaseOrderTotal = newPurchaseOrder.items.reduce((total, item) => {
     const product = products.find((entry) => entry._id === item.product);
@@ -1067,6 +1095,9 @@ function App() {
     },
   ];
 
+  if (isCheckingSession) return <div className="auth-loading">Checking your session...</div>;
+  if (!user) return <AuthScreen onAuthenticated={setUser} initialError={sessionError} />;
+
   return (
     <div className="app">
       {/* SIDEBAR */}
@@ -1163,6 +1194,7 @@ function App() {
               {apiConnectionStatus}
             </span>
 
+            <button className="logout-button" onClick={handleLogout}>Log out</button>
             <button
               className="notification"
               onClick={() => setActivePage("Low Stock Alerts")}
@@ -2631,3 +2663,4 @@ function App() {
 }
 
 export default App;
+
