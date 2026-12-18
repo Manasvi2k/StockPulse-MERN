@@ -399,34 +399,76 @@ The following workflows were also verified:
 - A product created by one user was not visible to another user.
 - User-specific inventory ownership was verified after migration.
 
-## AI-Assisted Development
+## AI-Assisted Development – Code0
 
-AI-assisted development tools were used as supplementary aids during implementation, debugging, and code review.
+Code0, a VS Code extension, was used as an AI-assisted development tool during the development, debugging, and review of StockPulse.
 
-The development process included:
+The tool supported development activities involving backend implementation, authentication, database management, API security, and testing.
 
-### Activity 1: Backend API Development
-- Reviewed backend API structure.
-- Assisted with implementation and debugging of server-side functionality.
-- Examined request validation and API behavior.
+### Activity 1: Backend Architecture and API Development
 
-### Activity 2: Authentication and Security
-- Reviewed JWT-based authentication.
-- Examined password hashing and cookie-based sessions.
-- Reviewed protected API routes and security controls.
+**Task:** Develop and review the backend structure and API functionality.
 
-### Activity 3: Database and Workspace Isolation
-- Reviewed MongoDB models and ownership fields.
+**How Code0 Helped:**
+- Assisted with reviewing backend code organization.
+- Supported implementation and debugging of Express.js API functionality.
+- Helped examine request handling and validation.
+- Assisted in identifying potential backend improvements.
+
+### Activity 2: Authentication and Security Review
+
+**Task:** Implement and review secure user authentication.
+
+**How Code0 Helped:**
+- Assisted with JWT-based authentication implementation.
+- Reviewed password hashing using bcrypt.
+- Examined HTTP-only cookie-based authentication.
+- Helped review protected API routes and security controls.
+
+### Activity 3: Database Design and Multi-User Workspace Isolation
+
+**Task:** Review database ownership and ensure that users can access only their own inventory records.
+
+**How Code0 Helped:**
+- Assisted with reviewing MongoDB models and user ownership fields.
 - Examined user-specific database queries.
-- Verified inventory ownership and workspace separation.
+- Helped identify potential data-isolation issues.
+- Supported review of compound unique indexes for products and suppliers.
 
-### Activity 4: Testing and Deployment Preparation
-- Assisted with backend test development and debugging.
-- Reviewed application configuration.
-- Prepared environment example files.
-- Supported production deployment preparation.
+**Independent Verification:**
+- Reviewed database model changes.
+- Executed the workspace migration script.
+- Verified inventory ownership for separate user accounts.
+- Tested that one user's newly created product was not visible to another user.
 
-The generated suggestions were reviewed against the application code and tested through available API and manual verification workflows.
+### Activity 4: API Testing and Validation
+
+**Task:** Review backend API behavior and authentication-related test coverage.
+
+**How Code0 Helped:**
+- Assisted with reviewing API test cases.
+- Examined authentication and input-validation behavior.
+- Helped identify areas requiring additional automated testing.
+- Supported debugging of backend issues.
+
+**Independent Verification:**
+- Executed the backend test suite.
+- Verified that all five available automated tests passed.
+- Reviewed the health-check and authentication test results.
+
+### Activity 5: Deployment and Production Preparation
+
+**Task:** Prepare the application for deployment and improve project configuration.
+
+**How Code0 Helped:**
+- Assisted with reviewing deployment configuration.
+- Examined environment variable configuration.
+- Supported preparation of environment example files.
+- Assisted with reviewing backend security and production-readiness improvements.
+
+**Outcome:**
+
+Code0 served as a supplementary development assistant during implementation and review. Its suggestions were evaluated against the project source code and verified through available testing and manual application workflows.
 
 ## Current Limitations
 
