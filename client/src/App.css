@@ -799,6 +799,114 @@ footer {
   margin: 0 24px 20px;
 }
 
+.report-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 0 24px 22px;
+}
+
+.report-filters label {
+  display: grid;
+  gap: 7px;
+  color: #505971;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.report-filters input {
+  min-width: 190px;
+  border: 1px solid #e1e5ee;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #505971;
+}
+
+.report-filter-actions {
+  display: flex;
+  gap: 9px;
+}
+
+.report-filter-actions .primary-btn,
+.report-filter-actions .cancel-btn {
+  min-height: 39px;
+  justify-content: center;
+  padding: 9px 13px;
+  font-size: 11px;
+}
+
+.report-status {
+  margin: 0 24px 20px;
+}
+
+.report-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 24px 25px;
+}
+
+.report-metric {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 115px;
+  padding: 17px;
+  border: 1px solid #edf0f6;
+  border-radius: 11px;
+  background: #fbfcff;
+}
+
+.report-metric span {
+  color: #898fa3;
+  font-size: 11px;
+}
+
+.report-metric strong {
+  color: #303950;
+  font-family: Manrope, sans-serif;
+  font-size: 20px;
+}
+
+.report-metric small {
+  color: #a0a5b4;
+  font-size: 10px;
+}
+
+.report-value {
+  border-color: #e5e0fa;
+  background: #f9f7ff;
+}
+
+.report-value strong {
+  color: #6652c6;
+}
+
+.report-table-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 24px 14px;
+}
+
+.report-table-heading h4 {
+  margin: 0;
+  color: #303950;
+  font-size: 14px;
+}
+
+.report-table-heading p {
+  margin: 0;
+  color: #a1a6b4;
+  font-size: 11px;
+}
+
+.report-table {
+  margin-bottom: 12px;
+}
+
 .history-table td {
   white-space: normal;
 }
@@ -874,6 +982,10 @@ footer {
     min-width: 0;
     width: 100%;
   }
+
+  .report-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 500px) {
@@ -895,5 +1007,24 @@ footer {
 
   .alert-banner {
     flex-wrap: wrap;
+  }
+
+  .report-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .report-filters label,
+  .report-filters input,
+  .report-filter-actions {
+    width: 100%;
+  }
+
+  .report-filter-actions > button {
+    flex: 1;
+  }
+
+  .report-table-heading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
