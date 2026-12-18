@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Package,
@@ -14,47 +14,53 @@ import {
   X,
   Menu,
   Boxes,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import "./App.css";
 
-const sampleProducts = [
-  {
-    id: 1,
-    name: "Wireless Keyboard",
-    sku: "ELEC-001",
-    category: "Electronics",
-    price: 1499,
-    quantity: 45,
-    minStock: 10,
-  },
-  {
-    id: 2,
-    name: "Bluetooth Headphones",
-    sku: "ELEC-002",
-    category: "Electronics",
-    price: 2499,
-    quantity: 8,
-    minStock: 10,
-  },
-  {
-    id: 3,
-    name: "Cotton T-Shirt",
-    sku: "FASH-001",
-    category: "Fashion",
-    price: 599,
-    quantity: 120,
-    minStock: 20,
-  },
-  {
-    id: 4,
-    name: "Office Notebook",
-    sku: "STAT-001",
-    category: "Stationery",
-    price: 199,
-    quantity: 5,
-    minStock: 15,
-  },
-];
+const API_BASE_URL = "http://localhost:5000/api";
+
+async function fetchApiData(endpoint, options = {}) {
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, options);
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw error;
+    }
+
+    throw new Error(
+      "Unable to connect to the StockPulse server. Check that the backend is running and try again.",
+      { cause: error }
+    );
+  }
+
+  let result;
+
+  try {
+    result = await response.json();
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw error;
+    }
+
+    throw new Error("The StockPulse server returned an invalid response.", {
+      cause: error,
+    });
+  }
+
+  if (!response.ok || !result.success) {
+    const error = new Error(
+      result.message || `The request failed with status ${response.status}.`
+    );
+    error.status = response.status;
+    throw error;
+  }
+
+  return result.data;
+}
 
 const navigation = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -73,29 +79,228 @@ const emptyProduct = {
   minStock: "",
 };
 
+const emptyStockMovement = {
+  type: "IN",
+  quantity: "",
+  note: "",
+};
+
+const emptyProductUpdate = {
+  name: "",
+  sku: "",
+  category: "",
+  price: "",
+  minStock: "",
+};
+
+const emptySupplier = {
+  name: "",
+  contactPerson: "",
+  email: "",
+  phone: "",
+  address: "",
+};
+
 function App() {
-  const [products, setProducts] = useState(sampleProducts);
+  const [products, setProducts] = useState([]);
+  const [dashboard, setDashboard] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [history, setHistory] = useState([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
+  const [alerts, setAlerts] = useState([]);
+  const [isAlertsLoading, setIsAlertsLoading] = useState(false);
+  const [alertsError, setAlertsError] = useState("");
+  const [alertsReloadKey, setAlertsReloadKey] = useState(0);
+  const [suppliers, setSuppliers] = useState([]);
+  const [isSuppliersLoading, setIsSuppliersLoading] = useState(false);
+  const [suppliersError, setSuppliersError] = useState("");
+  const [suppliersReloadKey, setSuppliersReloadKey] = useState(0);
   const [activePage, setActivePage] = useState("Dashboard");
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [newProduct, setNewProduct] = useState(emptyProduct);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [editedProduct, setEditedProduct] = useState(emptyProductUpdate);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [deletingProductId, setDeletingProductId] = useState(null);
+  const [productActionError, setProductActionError] = useState("");
+  const [stockProduct, setStockProduct] = useState(null);
+  const [stockMovement, setStockMovement] = useState(emptyStockMovement);
+  const [isUpdatingStock, setIsUpdatingStock] = useState(false);
+  const [stockError, setStockError] = useState("");
+  const [showSupplierForm, setShowSupplierForm] = useState(false);
+  const [newSupplier, setNewSupplier] = useState(emptySupplier);
+  const [isSubmittingSupplier, setIsSubmittingSupplier] = useState(false);
+  const [supplierFormError, setSupplierFormError] = useState("");
 
-  const totalProducts = products.length;
+  useEffect(() => {
+    const controller = new AbortController();
 
-  const totalUnits = products.reduce(
-    (sum, product) => sum + product.quantity,
-    0
-  );
-  const inventoryValue = products.reduce(
-    (sum, product) =>
-      sum + product.price * product.quantity,
-    0
-  );
+    async function loadDashboardData() {
+      setIsLoading(true);
+      setLoadError("");
 
-  const lowStock = products.filter(
-    (product) => product.quantity <= product.minStock
-  );
+      try {
+        const [productData, dashboardData] = await Promise.all([
+          fetchApiData("/products", { signal: controller.signal }),
+          fetchApiData("/dashboard", { signal: controller.signal }),
+        ]);
+
+        if (!Array.isArray(productData)) {
+          throw new Error("The StockPulse server returned invalid product data.");
+        }
+
+        setProducts(productData);
+        setDashboard(dashboardData);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setLoadError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadDashboardData();
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (activePage !== "Inventory History") {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    async function loadHistory() {
+      setIsHistoryLoading(true);
+      setHistoryError("");
+
+      try {
+        const historyData = await fetchApiData("/history", {
+          signal: controller.signal,
+        });
+
+        if (!Array.isArray(historyData)) {
+          throw new Error("The StockPulse server returned invalid history data.");
+        }
+
+        setHistory(
+          historyData.sort((a, b) => {
+            const dateA = Date.parse(a.createdAt);
+            const dateB = Date.parse(b.createdAt);
+
+              if (!Number.isFinite(dateA) && !Number.isFinite(dateB)) return 0;
+              if (!Number.isFinite(dateA)) return 1;
+              if (!Number.isFinite(dateB)) return -1;
+            return dateB - dateA;
+          })
+        );
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setHistoryError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsHistoryLoading(false);
+        }
+      }
+    }
+
+    loadHistory();
+
+    return () => controller.abort();
+  }, [activePage, historyReloadKey]);
+
+  useEffect(() => {
+    if (activePage !== "Low Stock Alerts") {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    async function loadAlerts() {
+      setIsAlertsLoading(true);
+      setAlertsError("");
+
+      try {
+        const alertData = await fetchApiData("/alerts", {
+          signal: controller.signal,
+        });
+
+        if (!Array.isArray(alertData)) {
+          throw new Error("The StockPulse server returned invalid alert data.");
+        }
+
+        setAlerts(
+          alertData.filter(
+            (product) => product.quantity <= product.minStock
+          )
+        );
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setAlertsError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsAlertsLoading(false);
+        }
+      }
+    }
+
+    loadAlerts();
+
+    return () => controller.abort();
+  }, [activePage, alertsReloadKey]);
+
+  useEffect(() => {
+    if (activePage !== "Suppliers") {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    async function loadSuppliers() {
+      setIsSuppliersLoading(true);
+      setSuppliersError("");
+
+      try {
+        const supplierData = await fetchApiData("/suppliers", {
+          signal: controller.signal,
+        });
+
+        if (!Array.isArray(supplierData)) {
+          throw new Error("The StockPulse server returned invalid supplier data.");
+        }
+
+        setSuppliers(supplierData);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setSuppliersError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsSuppliersLoading(false);
+        }
+      }
+    }
+
+    loadSuppliers();
+
+    return () => controller.abort();
+  }, [activePage, suppliersReloadKey]);
 
   const filteredProducts = products.filter((product) => {
     const matchesSearch =
@@ -109,6 +314,14 @@ function App() {
     return matchesSearch && matchesPage;
   });
 
+  const filteredAlerts = alerts.filter((product) => {
+    const query = search.toLowerCase();
+    return (
+      product.name.toLowerCase().includes(query) ||
+      product.sku.toLowerCase().includes(query)
+    );
+  });
+
   const currency = (amount) =>
     new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -116,11 +329,117 @@ function App() {
       maximumFractionDigits: 0,
     }).format(amount);
 
-  function addProduct(event) {
+  function retryLoadingData() {
+    setReloadKey((key) => key + 1);
+  }
+
+  function openEditProduct(product) {
+    setEditingProduct(product);
+    setEditedProduct({
+      name: product.name,
+      sku: product.sku,
+      category: product.category,
+      price: String(product.price),
+      minStock: String(product.minStock),
+    });
+    setEditError("");
+    setProductActionError("");
+    setSuccessMessage("");
+  }
+
+  async function saveProductEdit(event) {
     event.preventDefault();
 
     const product = {
-      id: Date.now(),
+      name: editedProduct.name.trim(),
+      sku: editedProduct.sku.trim().toUpperCase(),
+      category: editedProduct.category.trim(),
+      price: Number(editedProduct.price),
+      minStock: Number(editedProduct.minStock),
+    };
+
+    setEditError("");
+    setSuccessMessage("");
+
+    if (
+      !product.name ||
+      product.name.length > 100 ||
+      !product.sku ||
+      !product.category
+    ) {
+      setEditError("Enter a product name (up to 100 characters), SKU, and category.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(product.price) ||
+      product.price < 0 ||
+      !Number.isSafeInteger(product.minStock) ||
+      product.minStock < 0
+    ) {
+      setEditError("Enter a valid price and nonnegative whole-number minimum stock.");
+      return;
+    }
+
+    setIsSavingEdit(true);
+
+    try {
+      await fetchApiData(`/products/${editingProduct._id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(product),
+      });
+
+      setEditingProduct(null);
+      setEditedProduct(emptyProductUpdate);
+      setSuccessMessage(`Product "${product.name}" updated successfully.`);
+      setReloadKey((key) => key + 1);
+      setAlertsReloadKey((key) => key + 1);
+    } catch (error) {
+      setEditError(
+        error.status === 409
+          ? "A product with this SKU already exists."
+          : error.message
+      );
+    } finally {
+      setIsSavingEdit(false);
+    }
+  }
+
+  async function deleteProduct(product) {
+    const confirmed = window.confirm(
+      `Delete "${product.name}"? Its stock movement history will be retained.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingProductId(product._id);
+    setProductActionError("");
+    setSuccessMessage("");
+
+    try {
+      await fetchApiData(`/products/${product._id}`, {
+        method: "DELETE",
+      });
+
+      setSuccessMessage(`Product "${product.name}" deleted successfully.`);
+      setReloadKey((key) => key + 1);
+      setAlertsReloadKey((key) => key + 1);
+    } catch (error) {
+      setProductActionError(error.message);
+    } finally {
+      setDeletingProductId(null);
+    }
+  }
+
+  async function addProduct(event) {
+    event.preventDefault();
+
+    const product = {
       name: newProduct.name.trim(),
       sku: newProduct.sku.trim().toUpperCase(),
       category: newProduct.category.trim(),
@@ -128,17 +447,19 @@ function App() {
       quantity: Number(newProduct.quantity),
       minStock: Number(newProduct.minStock),
     };
-    if (!product.name || !product.sku || !product.category) {
-      alert("Please complete all product details.");
-      return;
-    }
+
+    setSubmitError("");
+    setSuccessMessage("");
 
     if (
-      products.some(
-        (p) => p.sku.toUpperCase() === product.sku
-      )
+      !product.name ||
+      product.name.length > 100 ||
+      !product.sku ||
+      !product.category
     ) {
-      alert("A product with this SKU already exists.");
+      setSubmitError(
+        "Enter a product name (up to 100 characters), SKU, and category."
+      );
       return;
     }
 
@@ -150,39 +471,172 @@ function App() {
       !Number.isSafeInteger(product.minStock) ||
       product.minStock < 0
     ) {
-      alert("Enter valid prices and whole-number quantities.");
+      setSubmitError("Enter a valid price and nonnegative whole-number quantities.");
       return;
     }
 
-    setProducts((previous) => [...previous, product]);
-    setNewProduct(emptyProduct);
-    setShowModal(false);
+    setIsSubmitting(true);
+
+    try {
+      await fetchApiData("/products", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(product),
+      });
+
+      setNewProduct(emptyProduct);
+      setShowModal(false);
+      setSuccessMessage("Product created successfully.");
+      setReloadKey((key) => key + 1);
+    } catch (error) {
+      if (error.status === 409) {
+        setSubmitError("A product with this SKU already exists.");
+      } else {
+        setSubmitError(error.message);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   }
+
+  function openStockMovement(product, type) {
+    setStockProduct(product);
+    setStockMovement({ ...emptyStockMovement, type });
+    setStockError("");
+    setSuccessMessage("");
+  }
+
+  async function submitStockMovement(event) {
+    event.preventDefault();
+
+    const quantity = Number(stockMovement.quantity);
+    const note = stockMovement.note.trim();
+
+    setStockError("");
+
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      setStockError("Enter a positive whole-number quantity.");
+      return;
+    }
+
+    if (note.length > 200) {
+      setStockError("The note must be 200 characters or fewer.");
+      return;
+    }
+
+    setIsUpdatingStock(true);
+
+    try {
+      await fetchApiData(`/products/${stockProduct._id}/stock`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type: stockMovement.type,
+          quantity,
+          note,
+        }),
+      });
+
+      setSuccessMessage(
+        `Stock ${stockMovement.type === "IN" ? "IN" : "OUT"} recorded for ${stockProduct.name}.`
+      );
+      setStockProduct(null);
+      setStockMovement(emptyStockMovement);
+      setReloadKey((key) => key + 1);
+      setHistoryReloadKey((key) => key + 1);
+      setAlertsReloadKey((key) => key + 1);
+    } catch (error) {
+      setStockError(error.message);
+    } finally {
+      setIsUpdatingStock(false);
+    }
+  }
+
+  async function addSupplier(event) {
+    event.preventDefault();
+
+    const supplier = {
+      name: newSupplier.name.trim(),
+      contactPerson: newSupplier.contactPerson.trim(),
+      email: newSupplier.email.trim().toLowerCase(),
+      phone: newSupplier.phone.trim(),
+      address: newSupplier.address.trim(),
+    };
+
+    setSupplierFormError("");
+
+    if (!supplier.name || !supplier.email) {
+      setSupplierFormError("Supplier name and email are required.");
+      return;
+    }
+
+    if (
+      supplier.name.length > 100 ||
+      supplier.contactPerson.length > 100 ||
+      supplier.email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supplier.email) ||
+      supplier.phone.length > 30 ||
+      supplier.address.length > 500
+    ) {
+      setSupplierFormError("Check the supplier details and email address.");
+      return;
+    }
+
+    setIsSubmittingSupplier(true);
+
+    try {
+      await fetchApiData("/suppliers", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(supplier),
+      });
+
+      setNewSupplier(emptySupplier);
+      setShowSupplierForm(false);
+      setSuccessMessage("Supplier created successfully.");
+      setSuppliersReloadKey((key) => key + 1);
+    } catch (error) {
+      setSupplierFormError(
+        error.status === 409
+          ? "A supplier with this email already exists."
+          : error.message
+      );
+    } finally {
+      setIsSubmittingSupplier(false);
+    }
+  }
+
   const stats = [
     {
       title: "Total Products",
-      value: totalProducts,
+      value: dashboard?.totalProducts ?? "—",
       icon: Package,
       color: "purple",
       description: "Products in your catalog",
     },
     {
       title: "Inventory Value",
-      value: currency(inventoryValue),
+      value: dashboard ? currency(dashboard.inventoryValue) : "—",
       icon: Wallet,
       color: "blue",
       description: "Based on selling prices",
     },
     {
       title: "Available Units",
-      value: totalUnits,
+      value: dashboard?.totalUnits ?? "—",
       icon: TrendingUp,
       color: "green",
       description: "Units currently in stock",
     },
     {
       title: "Low Stock Alerts",
-      value: lowStock.length,
+      value: dashboard?.lowStockCount ?? "—",
       icon: AlertTriangle,
       color: "orange",
       description: "Products needing attention",
@@ -313,12 +767,49 @@ function App() {
 
             <button
               className="primary-btn"
-              onClick={() => setShowModal(true)}
+              onClick={() => {
+                setSuccessMessage("");
+                if (activePage === "Suppliers") {
+                  setSupplierFormError("");
+                  setShowSupplierForm(true);
+                } else {
+                  setSubmitError("");
+                  setShowModal(true);
+                }
+              }}
             >
               <Plus size={18} />
-              Add Product
+              {activePage === "Suppliers" ? "Add Supplier" : "Add Product"}
             </button>
           </div>
+
+          {(isLoading || loadError) && (
+            <div
+              className={`data-status ${loadError ? "data-error" : ""}`}
+              role={loadError ? "alert" : "status"}
+            >
+              <span>
+                {loadError || "Loading your inventory data..."}
+              </span>
+              {loadError && (
+                <button type="button" onClick={retryLoadingData}>
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
+
+          {successMessage && (
+            <div className="data-status data-success" role="status">
+              {successMessage}
+            </div>
+          )}
+
+          {productActionError && (
+            <div className="data-status data-error" role="alert">
+              {productActionError}
+            </div>
+          )}
 
           {/* STAT CARDS */}
           <div className="stats-grid">
@@ -342,14 +833,14 @@ function App() {
           </div>
 
           {/* ALERT BANNER */}
-          {lowStock.length > 0 && (
+          {(dashboard?.lowStockCount ?? 0) > 0 && (
             <div className="alert-banner">
               <AlertTriangle size={24} />
 
               <div>
                 <strong>Inventory attention required</strong>
                 <p>
-                  {lowStock.length} products have reached
+                  {dashboard.lowStockCount} products have reached
                   their low-stock threshold.
                 </p>
               </div>
@@ -363,6 +854,219 @@ function App() {
           )}
 
           {/* PRODUCTS */}
+          {activePage === "Inventory History" ? (
+            <section className="products-card">
+              <div className="section-header">
+                <div>
+                  <h3>Inventory History</h3>
+                  <p>Latest stock movements across your inventory</p>
+                </div>
+              </div>
+
+              {historyError && (
+                <div className="data-status data-error history-status" role="alert">
+                  <span>{historyError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryReloadKey((key) => key + 1)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {isHistoryLoading && (
+                <p className="empty-state" role="status">
+                  Loading inventory history...
+                </p>
+              )}
+
+              {!isHistoryLoading && !historyError && history.length === 0 && (
+                <p className="empty-state">No inventory movements yet.</p>
+              )}
+
+              {!isHistoryLoading && !historyError && history.length > 0 && (
+                <div className="table-container">
+                  <table className="history-table">
+                    <thead>
+                      <tr>
+                        <th>PRODUCT</th>
+                        <th>TYPE</th>
+                        <th>QUANTITY</th>
+                        <th>NOTE</th>
+                        <th>DATE</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.map((movement) => (
+                        <tr key={movement._id}>
+                          <td>{movement.productName}</td>
+                          <td>
+                            <span
+                              className={`movement-badge ${
+                                movement.type === "IN"
+                                  ? "movement-in"
+                                  : "movement-out"
+                              }`}
+                            >
+                              {movement.type}
+                            </span>
+                          </td>
+                          <td>{movement.quantity}</td>
+                          <td>{movement.note || "—"}</td>
+                          <td>
+                            {Number.isFinite(Date.parse(movement.createdAt))
+                              ? new Intl.DateTimeFormat("en-IN", {
+                                  dateStyle: "medium",
+                                  timeStyle: "short",
+                                }).format(new Date(movement.createdAt))
+                              : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ) : activePage === "Suppliers" ? (
+            <section className="products-card">
+              <div className="section-header">
+                <div>
+                  <h3>Suppliers</h3>
+                  <p>Manage your supplier contact information</p>
+                </div>
+              </div>
+
+              {suppliersError && (
+                <div className="data-status data-error alerts-status" role="alert">
+                  <span>{suppliersError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSuppliersReloadKey((key) => key + 1)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {isSuppliersLoading && (
+                <p className="empty-state" role="status">
+                  Loading suppliers...
+                </p>
+              )}
+
+              {!isSuppliersLoading && !suppliersError && suppliers.length === 0 && (
+                <p className="empty-state">No suppliers yet.</p>
+              )}
+
+              {!isSuppliersLoading && !suppliersError && suppliers.length > 0 && (
+                <div className="table-container">
+                  <table className="supplier-table">
+                    <thead>
+                      <tr>
+                        <th>NAME</th>
+                        <th>CONTACT PERSON</th>
+                        <th>EMAIL</th>
+                        <th>PHONE</th>
+                        <th>ADDRESS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {suppliers.map((supplier) => (
+                        <tr key={supplier._id}>
+                          <td>{supplier.name}</td>
+                          <td>{supplier.contactPerson || "—"}</td>
+                          <td>{supplier.email}</td>
+                          <td>{supplier.phone || "—"}</td>
+                          <td>{supplier.address || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ) : activePage === "Low Stock Alerts" ? (
+            <section className="products-card">
+              <div className="section-header">
+                <div>
+                  <h3>Products to Restock</h3>
+                  <p>Products at or below their minimum stock threshold</p>
+                </div>
+
+                <div className="search-box">
+                  <Search size={18} />
+                  <input
+                    type="text"
+                    placeholder="Search product or SKU..."
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </div>
+              </div>
+
+              {alertsError && (
+                <div className="data-status data-error alerts-status" role="alert">
+                  <span>{alertsError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAlertsReloadKey((key) => key + 1)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {isAlertsLoading && (
+                <p className="empty-state" role="status">
+                  Loading low-stock alerts...
+                </p>
+              )}
+
+              {!isAlertsLoading && !alertsError && filteredAlerts.length === 0 && (
+                <p className="empty-state">
+                  {alerts.length === 0
+                    ? "No low-stock products."
+                    : "No matching products found."}
+                </p>
+              )}
+
+              {!isAlertsLoading && !alertsError && filteredAlerts.length > 0 && (
+                <div className="table-container">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>PRODUCT</th>
+                        <th>SKU</th>
+                        <th>CATEGORY</th>
+                        <th>AVAILABLE QUANTITY</th>
+                        <th>MINIMUM STOCK</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredAlerts.map((product) => (
+                        <tr key={product._id}>
+                          <td>
+                            <div className="product-cell">
+                              <div className="product-avatar">
+                                {product.name.charAt(0)}
+                              </div>
+                              <strong>{product.name}</strong>
+                            </div>
+                          </td>
+                          <td>{product.sku}</td>
+                          <td>{product.category}</td>
+                          <td>{product.quantity} units</td>
+                          <td>{product.minStock} units</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ) : (
           <section className="products-card">
             <div className="section-header">
               <div>
@@ -398,6 +1102,7 @@ function App() {
                     <th>QUANTITY</th>
                     <th>PRICE</th>
                     <th>STATUS</th>
+                    <th>ACTIONS</th>
                   </tr>
                 </thead>
 
@@ -407,7 +1112,7 @@ function App() {
                       product.quantity <= product.minStock;
 
                     return (
-                      <tr key={product.id}>
+                      <tr key={product._id || product.id}>
                         <td>
                           <div className="product-cell">
                             <div className="product-avatar">
@@ -438,18 +1143,62 @@ function App() {
                               : "In Stock"}
                           </span>
                         </td>
+                        <td>
+                          <div className="stock-actions">
+                            <button
+                              type="button"
+                              className="edit-product-action"
+                              onClick={() => openEditProduct(product)}
+                              disabled={Boolean(deletingProductId)}
+                              aria-label={`Edit ${product.name}`}
+                            >
+                              <Pencil size={13} />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="delete-product-action"
+                              onClick={() => deleteProduct(product)}
+                              disabled={Boolean(deletingProductId)}
+                              aria-label={`Delete ${product.name}`}
+                            >
+                              <Trash2 size={13} />
+                              {deletingProductId === product._id
+                                ? "Deleting..."
+                                : "Delete"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openStockMovement(product, "IN")}
+                              disabled={Boolean(deletingProductId)}
+                            >
+                              Stock IN
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openStockMovement(product, "OUT")}
+                              disabled={Boolean(deletingProductId)}
+                            >
+                              Stock OUT
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-              {filteredProducts.length === 0 && (
+              {isLoading && products.length === 0 && !loadError && (
+                <p className="empty-state">Loading products...</p>
+              )}
+              {!isLoading && !loadError && filteredProducts.length === 0 && (
                 <p className="empty-state">
                   No matching products found.
                 </p>
               )}
             </div>
             </section>
+            )}
 
           <footer>
             © StockPulse | Smart Inventory Management
@@ -462,7 +1211,7 @@ function App() {
         <div
           className="modal-overlay"
           onClick={(e) => {
-            if (e.target === e.currentTarget) {
+            if (!isSubmitting && e.target === e.currentTarget) {
               setShowModal(false);
             }
           }}
@@ -483,6 +1232,7 @@ function App() {
                 className="close-btn"
                 onClick={() => setShowModal(false)}
                 aria-label="Close"
+                disabled={isSubmitting}
               >
                 <X size={22} />
               </button>
@@ -513,29 +1263,355 @@ function App() {
                           : undefined
                       }
                       value={newProduct[field]}
-                      onChange={(e) =>
+                      disabled={isSubmitting}
+                      onChange={(e) => {
+                        setSubmitError("");
                         setNewProduct({
                           ...newProduct,
                           [field]: e.target.value,
-                        })
-                      }
+                        });
+                      }}
                     />
                   </label>
                   ))}
               </div>
+
+              {submitError && (
+                <p className="form-error" role="alert">
+                  {submitError}
+                </p>
+              )}
 
               <div className="modal-actions">
                 <button
                   type="button"
                   className="cancel-btn"
                   onClick={() => setShowModal(false)}
+                  disabled={isSubmitting}
                 >
                   Cancel
                 </button>
 
-                <button type="submit" className="primary-btn">
-                  <Plus size={17} />
-                  Save Product
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={isSubmitting}
+                >
+                  {!isSubmitting && <Plus size={17} />}
+                  {isSubmitting ? "Saving Product..." : "Save Product"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {editingProduct && (
+        <div
+          className="modal-overlay"
+          onClick={(event) => {
+            if (!isSavingEdit && event.target === event.currentTarget) {
+              setEditingProduct(null);
+            }
+          }}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Edit ${editingProduct.name}`}
+          >
+            <div className="modal-header">
+              <div>
+                <h2>Edit Product</h2>
+                <p>Update product details. Manage quantity with Stock IN/OUT.</p>
+              </div>
+              <button
+                className="close-btn"
+                onClick={() => setEditingProduct(null)}
+                aria-label="Close"
+                disabled={isSavingEdit}
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <form onSubmit={saveProductEdit}>
+              <div className="form-grid">
+                {[
+                  ["name", "Product Name", "text"],
+                  ["sku", "SKU", "text"],
+                  ["category", "Category", "text"],
+                  ["price", "Selling Price (₹)", "number"],
+                  ["minStock", "Low Stock Threshold", "number"],
+                ].map(([field, label, type]) => (
+                  <label key={field}>
+                    {label}
+                    <input
+                      required
+                      type={type}
+                      min={type === "number" ? "0" : undefined}
+                      step={
+                        field === "price"
+                          ? "0.01"
+                          : type === "number"
+                            ? "1"
+                            : undefined
+                      }
+                      maxLength={field === "name" ? 100 : undefined}
+                      value={editedProduct[field]}
+                      disabled={isSavingEdit}
+                      onChange={(event) => {
+                        setEditError("");
+                        setEditedProduct({
+                          ...editedProduct,
+                          [field]: event.target.value,
+                        });
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              {editError && (
+                <p className="form-error" role="alert">
+                  {editError}
+                </p>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="cancel-btn"
+                  onClick={() => setEditingProduct(null)}
+                  disabled={isSavingEdit}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={isSavingEdit}
+                >
+                  {isSavingEdit ? "Saving Changes..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showSupplierForm && (
+        <div
+          className="modal-overlay"
+          onClick={(event) => {
+            if (
+              !isSubmittingSupplier &&
+              event.target === event.currentTarget
+            ) {
+              setShowSupplierForm(false);
+            }
+          }}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add supplier"
+          >
+            <div className="modal-header">
+              <div>
+                <h2>Add Supplier</h2>
+                <p>Enter supplier details below.</p>
+              </div>
+              <button
+                className="close-btn"
+                onClick={() => setShowSupplierForm(false)}
+                aria-label="Close"
+                disabled={isSubmittingSupplier}
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <form onSubmit={addSupplier}>
+              <div className="form-grid">
+                {[
+                  ["name", "Supplier Name", "text", true],
+                  ["contactPerson", "Contact Person", "text", false],
+                  ["email", "Email", "email", true],
+                  ["phone", "Phone", "tel", false],
+                  ["address", "Address", "text", false],
+                ].map(([field, label, type, required]) => (
+                  <label
+                    key={field}
+                    className={field === "address" ? "supplier-address" : ""}
+                  >
+                    {label}
+                    <input
+                      required={required}
+                      type={type}
+                      maxLength={
+                        field === "name" || field === "contactPerson"
+                          ? 100
+                          : field === "email"
+                            ? 254
+                            : field === "phone"
+                              ? 30
+                              : 500
+                      }
+                      value={newSupplier[field]}
+                      disabled={isSubmittingSupplier}
+                      onChange={(event) => {
+                        setSupplierFormError("");
+                        setNewSupplier({
+                          ...newSupplier,
+                          [field]: event.target.value,
+                        });
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              {supplierFormError && (
+                <p className="form-error" role="alert">
+                  {supplierFormError}
+                </p>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="cancel-btn"
+                  onClick={() => setShowSupplierForm(false)}
+                  disabled={isSubmittingSupplier}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={isSubmittingSupplier}
+                >
+                  {isSubmittingSupplier ? "Saving Supplier..." : "Save Supplier"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {stockProduct && (
+        <div
+          className="modal-overlay"
+          onClick={(event) => {
+            if (!isUpdatingStock && event.target === event.currentTarget) {
+              setStockProduct(null);
+            }
+          }}
+        >
+          <div
+            className="modal stock-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Record stock for ${stockProduct.name}`}
+          >
+            <div className="modal-header">
+              <div>
+                <h2>Record Stock {stockMovement.type}</h2>
+                <p>{stockProduct.name} · {stockProduct.sku}</p>
+              </div>
+              <button
+                className="close-btn"
+                onClick={() => setStockProduct(null)}
+                aria-label="Close"
+                disabled={isUpdatingStock}
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <form onSubmit={submitStockMovement}>
+              <div className="form-grid stock-form">
+                <label>
+                  Movement
+                  <select
+                    value={stockMovement.type}
+                    disabled={isUpdatingStock}
+                    onChange={(event) => {
+                      setStockError("");
+                      setStockMovement({
+                        ...stockMovement,
+                        type: event.target.value,
+                      });
+                    }}
+                  >
+                    <option value="IN">Stock IN</option>
+                    <option value="OUT">Stock OUT</option>
+                  </select>
+                </label>
+
+                <label>
+                  Quantity
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={stockMovement.quantity}
+                    disabled={isUpdatingStock}
+                    onChange={(event) => {
+                      setStockError("");
+                      setStockMovement({
+                        ...stockMovement,
+                        quantity: event.target.value,
+                      });
+                    }}
+                  />
+                </label>
+
+                <label className="stock-note">
+                  Note (optional)
+                  <input
+                    type="text"
+                    maxLength="200"
+                    value={stockMovement.note}
+                    disabled={isUpdatingStock}
+                    onChange={(event) => {
+                      setStockError("");
+                      setStockMovement({
+                        ...stockMovement,
+                        note: event.target.value,
+                      });
+                    }}
+                  />
+                </label>
+              </div>
+
+              {stockError && (
+                <p className="form-error" role="alert">
+                  {stockError}
+                </p>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="cancel-btn"
+                  onClick={() => setStockProduct(null)}
+                  disabled={isUpdatingStock}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={isUpdatingStock}
+                >
+                  {isUpdatingStock
+                    ? "Saving..."
+                    : `Save Stock ${stockMovement.type}`}
                 </button>
               </div>
             </form>
