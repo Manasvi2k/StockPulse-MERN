@@ -17,6 +17,7 @@ import {
   Pencil,
   Trash2,
   Download,
+  ClipboardList,
 } from "lucide-react";
 import "./App.css";
 
@@ -71,6 +72,7 @@ const navigation = [
   { name: "Inventory History", icon: History },
   { name: "Low Stock Alerts", icon: AlertTriangle },
   { name: "Inventory Reports", icon: TrendingUp },
+  { name: "Purchase Orders", icon: ClipboardList },
 ];
 const emptyProduct = {
   name: "",
@@ -101,6 +103,11 @@ const emptySupplier = {
   email: "",
   phone: "",
   address: "",
+};
+
+const emptyPurchaseOrder = {
+  supplier: "",
+  items: [{ product: "", quantity: "" }],
 };
 
 function App() {
@@ -158,6 +165,17 @@ function App() {
   const [supplierFormError, setSupplierFormError] = useState("");
   const [deletingSupplierId, setDeletingSupplierId] = useState(null);
   const [supplierActionError, setSupplierActionError] = useState("");
+  const [purchaseOrders, setPurchaseOrders] = useState([]);
+  const [isPurchaseOrdersLoading, setIsPurchaseOrdersLoading] = useState(false);
+  const [purchaseOrdersError, setPurchaseOrdersError] = useState("");
+  const [purchaseOrdersReloadKey, setPurchaseOrdersReloadKey] = useState(0);
+  const [showPurchaseOrderForm, setShowPurchaseOrderForm] = useState(false);
+  const [newPurchaseOrder, setNewPurchaseOrder] = useState(emptyPurchaseOrder);
+  const [purchaseOrderFormError, setPurchaseOrderFormError] = useState("");
+  const [isSubmittingPurchaseOrder, setIsSubmittingPurchaseOrder] = useState(false);
+  const [updatingPurchaseOrderId, setUpdatingPurchaseOrderId] = useState(null);
+  const [purchaseOrderActionError, setPurchaseOrderActionError] = useState("");
+  const [selectedPurchaseOrderId, setSelectedPurchaseOrderId] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -334,7 +352,7 @@ function App() {
   }, [activePage, alertsReloadKey]);
 
   useEffect(() => {
-    if (activePage !== "Suppliers") {
+    if (!["Suppliers", "Purchase Orders"].includes(activePage)) {
       return undefined;
     }
 
@@ -369,6 +387,49 @@ function App() {
 
     return () => controller.abort();
   }, [activePage, suppliersReloadKey]);
+
+  useEffect(() => {
+    if (activePage !== "Purchase Orders") {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    async function loadPurchaseOrders() {
+      setIsPurchaseOrdersLoading(true);
+      setPurchaseOrdersError("");
+
+      try {
+        const orderData = await fetchApiData("/purchase-orders", {
+          signal: controller.signal,
+        });
+
+        if (!Array.isArray(orderData)) {
+          throw new Error("The StockPulse server returned invalid purchase order data.");
+        }
+
+        setPurchaseOrders(orderData);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setPurchaseOrdersError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsPurchaseOrdersLoading(false);
+        }
+      }
+    }
+
+    loadPurchaseOrders();
+
+    return () => controller.abort();
+  }, [activePage, purchaseOrdersReloadKey]);
+
+  const purchaseOrderTotal = newPurchaseOrder.items.reduce((total, item) => {
+    const product = products.find((entry) => entry._id === item.product);
+    const quantity = Number(item.quantity);
+    return total + (product && Number.isSafeInteger(quantity) ? product.price * quantity : 0);
+  }, 0);
 
   const filteredProducts = products.filter((product) => {
     const matchesSearch =
@@ -875,6 +936,93 @@ function App() {
     }
   }
 
+  function openPurchaseOrderForm() {
+    setNewPurchaseOrder(emptyPurchaseOrder);
+    setPurchaseOrderFormError("");
+    setPurchaseOrderActionError("");
+    setSuccessMessage("");
+    setShowPurchaseOrderForm(true);
+  }
+
+  async function createPurchaseOrder(event) {
+    event.preventDefault();
+    setPurchaseOrderFormError("");
+
+    const items = newPurchaseOrder.items.map((item) => ({
+      product: item.product,
+      quantity: Number(item.quantity),
+    }));
+
+    if (!newPurchaseOrder.supplier || items.length === 0) {
+      setPurchaseOrderFormError("Select a supplier and add at least one product.");
+      return;
+    }
+
+    if (
+      items.some(
+        (item) =>
+          !item.product ||
+          !Number.isSafeInteger(item.quantity) ||
+          item.quantity <= 0
+      ) ||
+      new Set(items.map((item) => item.product)).size !== items.length
+    ) {
+      setPurchaseOrderFormError(
+        "Select a different product for each line and enter a positive whole-number quantity."
+      );
+      return;
+    }
+
+    setIsSubmittingPurchaseOrder(true);
+
+    try {
+      await fetchApiData("/purchase-orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supplier: newPurchaseOrder.supplier,
+          items,
+        }),
+      });
+
+      setShowPurchaseOrderForm(false);
+      setNewPurchaseOrder(emptyPurchaseOrder);
+      setSuccessMessage("Purchase order created successfully.");
+      setPurchaseOrdersReloadKey((key) => key + 1);
+    } catch (error) {
+      setPurchaseOrderFormError(error.message);
+    } finally {
+      setIsSubmittingPurchaseOrder(false);
+    }
+  }
+
+  async function updatePurchaseOrderStatus(order, status) {
+    setUpdatingPurchaseOrderId(order._id);
+    setPurchaseOrderActionError("");
+    setSuccessMessage("");
+
+    try {
+      await fetchApiData(`/purchase-orders/${order._id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+
+      setSuccessMessage(`Purchase order marked ${status.toLowerCase()} successfully.`);
+      setPurchaseOrdersReloadKey((key) => key + 1);
+      if (status === "Received") {
+        setReloadKey((key) => key + 1);
+        setHistoryReloadKey((key) => key + 1);
+        setAlertsReloadKey((key) => key + 1);
+      }
+    } catch (error) {
+      setPurchaseOrderActionError(error.message);
+      setPurchaseOrdersReloadKey((key) => key + 1);
+    } finally {
+      setUpdatingPurchaseOrderId(null);
+    }
+  }
+
   const stats = [
     {
       title: "Total Products",
@@ -1049,6 +1197,8 @@ function App() {
                   setSuccessMessage("");
                   if (activePage === "Suppliers") {
                     openSupplierForm();
+                  } else if (activePage === "Purchase Orders") {
+                    openPurchaseOrderForm();
                   } else {
                     setSubmitError("");
                     setShowModal(true);
@@ -1056,7 +1206,11 @@ function App() {
                 }}
               >
                 <Plus size={18} />
-                {activePage === "Suppliers" ? "Add Supplier" : "Add Product"}
+                {activePage === "Suppliers"
+                  ? "Add Supplier"
+                  : activePage === "Purchase Orders"
+                    ? "Create Purchase Order"
+                    : "Add Product"}
               </button>
             )}
           </div>
@@ -1284,6 +1438,150 @@ function App() {
                       </div>
                     )}
                   </>
+                )}
+            </section>
+          ) : activePage === "Purchase Orders" ? (
+            <section className="products-card">
+              <div className="section-header">
+                <div>
+                  <h3>Purchase Orders</h3>
+                  <p>Create orders with existing suppliers and track their status</p>
+                </div>
+              </div>
+
+              {purchaseOrdersError && (
+                <div className="data-status data-error alerts-status" role="alert">
+                  <span>{purchaseOrdersError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPurchaseOrdersReloadKey((key) => key + 1)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+              {purchaseOrderActionError && (
+                <div className="data-status data-error alerts-status" role="alert">
+                  {purchaseOrderActionError}
+                </div>
+              )}
+              {isPurchaseOrdersLoading && (
+                <p className="empty-state" role="status">Loading purchase orders...</p>
+              )}
+              {!isPurchaseOrdersLoading &&
+                !purchaseOrdersError &&
+                purchaseOrders.length === 0 && (
+                  <p className="empty-state">No purchase orders yet.</p>
+                )}
+              {!isPurchaseOrdersLoading &&
+                !purchaseOrdersError &&
+                purchaseOrders.length > 0 && (
+                  <div className="table-container">
+                    <table className="purchase-order-table">
+                      <thead>
+                        <tr>
+                          <th>ORDER</th>
+                          <th>SUPPLIER</th>
+                          <th>ITEMS</th>
+                          <th>TOTAL</th>
+                          <th>STATUS</th>
+                          <th>CREATED</th>
+                          <th>ACTIONS</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {purchaseOrders.map((order) => {
+                          const isBusy = updatingPurchaseOrderId === order._id;
+                          return (
+                            <tr key={order._id}>
+                              <td>#{order._id.slice(-6).toUpperCase()}</td>
+                              <td>{order.supplierName}</td>
+                              <td>{order.items.length}</td>
+                              <td>{currency(order.total)}</td>
+                              <td>
+                                <span className={`purchase-order-status status-${order.status.toLowerCase()}`}>
+                                  {order.status}
+                                </span>
+                              </td>
+                              <td>
+                                {Number.isFinite(Date.parse(order.createdAt))
+                                  ? new Intl.DateTimeFormat("en-IN", {
+                                      dateStyle: "medium",
+                                    }).format(new Date(order.createdAt))
+                                  : "—"}
+                              </td>
+                              <td>
+                                <div className="purchase-order-actions">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedPurchaseOrderId(
+                                        selectedPurchaseOrderId === order._id
+                                          ? null
+                                          : order._id
+                                      )
+                                    }
+                                  >
+                                    {selectedPurchaseOrderId === order._id
+                                      ? "Hide"
+                                      : "View"}
+                                  </button>
+                                  {order.status === "Pending" && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        updatePurchaseOrderStatus(order, "Ordered")
+                                      }
+                                    >
+                                      {isBusy ? "Saving..." : "Mark Ordered"}
+                                    </button>
+                                  )}
+                                  {["Pending", "Ordered"].includes(order.status) && (
+                                    <button
+                                      type="button"
+                                      className="purchase-order-cancel"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        updatePurchaseOrderStatus(order, "Cancelled")
+                                      }
+                                    >
+                                      Cancel
+                                    </button>
+                                  )}
+                                  {order.status === "Ordered" && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        updatePurchaseOrderStatus(order, "Received")
+                                      }
+                                    >
+                                      {isBusy ? "Receiving..." : "Mark Received"}
+                                    </button>
+                                  )}
+                                </div>
+                                {selectedPurchaseOrderId === order._id && (
+                                  <div className="purchase-order-details">
+                                    <strong>{order.supplierName}</strong>
+                                    {order.items.map((item) => (
+                                      <div key={item.product}>
+                                        <span>{item.productName} · {item.sku}</span>
+                                        <span>
+                                          {item.quantity} × {currency(item.unitPrice)} = {currency(item.lineTotal)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                    <strong>Order total: {currency(order.total)}</strong>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
             </section>
           ) : activePage === "Inventory History" ? (
@@ -1987,6 +2285,207 @@ function App() {
                     : editingSupplier
                       ? "Save Changes"
                       : "Save Supplier"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showPurchaseOrderForm && (
+        <div
+          className="modal-overlay"
+          onClick={(event) => {
+            if (
+              !isSubmittingPurchaseOrder &&
+              event.target === event.currentTarget
+            ) {
+              setShowPurchaseOrderForm(false);
+            }
+          }}
+        >
+          <div
+            className="modal purchase-order-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create purchase order"
+          >
+            <div className="modal-header">
+              <div>
+                <h2>Create Purchase Order</h2>
+                <p>Choose an existing supplier and products.</p>
+              </div>
+              <button
+                className="close-btn"
+                onClick={() => setShowPurchaseOrderForm(false)}
+                aria-label="Close"
+                disabled={isSubmittingPurchaseOrder}
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <form onSubmit={createPurchaseOrder}>
+              <div className="purchase-order-form">
+                <label>
+                  Supplier
+                  <select
+                    required
+                    value={newPurchaseOrder.supplier}
+                    disabled={isSubmittingPurchaseOrder || isSuppliersLoading}
+                    onChange={(event) =>
+                      setNewPurchaseOrder({
+                        ...newPurchaseOrder,
+                        supplier: event.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Select a supplier</option>
+                    {suppliers.map((supplier) => (
+                      <option key={supplier._id} value={supplier._id}>
+                        {supplier.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="purchase-order-lines-heading">
+                  <strong>Products</strong>
+                  <button
+                    type="button"
+                    className="purchase-order-add-line"
+                    disabled={isSubmittingPurchaseOrder}
+                    onClick={() =>
+                      setNewPurchaseOrder({
+                        ...newPurchaseOrder,
+                        items: [...newPurchaseOrder.items, { product: "", quantity: "" }],
+                      })
+                    }
+                  >
+                    <Plus size={15} /> Add product
+                  </button>
+                </div>
+                {newPurchaseOrder.items.map((item, index) => (
+                  <div className="purchase-order-line" key={`purchase-line-${index}`}>
+                    <label>
+                      Product
+                      <select
+                        required
+                        value={item.product}
+                        disabled={isSubmittingPurchaseOrder || isLoading}
+                        onChange={(event) => {
+                          const items = [...newPurchaseOrder.items];
+                          items[index] = { ...items[index], product: event.target.value };
+                          setNewPurchaseOrder({ ...newPurchaseOrder, items });
+                          setPurchaseOrderFormError("");
+                        }}
+                      >
+                        <option value="">Select a product</option>
+                        {products.map((product) => (
+                          <option
+                            key={product._id}
+                            value={product._id}
+                            disabled={newPurchaseOrder.items.some(
+                              (other, otherIndex) =>
+                                otherIndex !== index && other.product === product._id
+                            )}
+                          >
+                            {product.name} · {product.sku} ({currency(product.price)})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Quantity
+                      <input
+                        required
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={item.quantity}
+                        disabled={isSubmittingPurchaseOrder}
+                        onChange={(event) => {
+                          const items = [...newPurchaseOrder.items];
+                          items[index] = { ...items[index], quantity: event.target.value };
+                          setNewPurchaseOrder({ ...newPurchaseOrder, items });
+                          setPurchaseOrderFormError("");
+                        }}
+                      />
+                    </label>
+                    {newPurchaseOrder.items.length > 1 && (
+                      <button
+                        type="button"
+                        className="purchase-order-remove-line"
+                        aria-label={`Remove product line ${index + 1}`}
+                        disabled={isSubmittingPurchaseOrder}
+                        onClick={() =>
+                          setNewPurchaseOrder({
+                            ...newPurchaseOrder,
+                            items: newPurchaseOrder.items.filter(
+                              (_, itemIndex) => itemIndex !== index
+                            ),
+                          })
+                        }
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <div className="purchase-order-total">
+                  Estimated total <strong>{currency(purchaseOrderTotal)}</strong>
+                  <small>Final total is calculated from current product prices by the server.</small>
+                </div>
+              </div>
+
+              {purchaseOrderFormError && (
+                <p className="form-error" role="alert">{purchaseOrderFormError}</p>
+              )}
+              {suppliersError && (
+                <p className="form-error" role="alert">
+                  <span>Suppliers could not be loaded: {suppliersError}</span>{" "}
+                  <button
+                    type="button"
+                    className="purchase-order-retry"
+                    onClick={() => setSuppliersReloadKey((key) => key + 1)}
+                  >
+                    Retry
+                  </button>
+                </p>
+              )}
+              {loadError && (
+                <p className="form-error" role="alert">
+                  Products could not be loaded: {loadError}
+                </p>
+              )}
+              {suppliers.length === 0 && !isSuppliersLoading && !suppliersError && (
+                <p className="form-error" role="alert">Add a supplier before creating an order.</p>
+              )}
+              {products.length === 0 && !isLoading && !loadError && (
+                <p className="form-error" role="alert">Add a product before creating an order.</p>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="cancel-btn"
+                  onClick={() => setShowPurchaseOrderForm(false)}
+                  disabled={isSubmittingPurchaseOrder}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={
+                    isSubmittingPurchaseOrder ||
+                    isSuppliersLoading ||
+                    Boolean(suppliersError || loadError) ||
+                    suppliers.length === 0 ||
+                    products.length === 0
+                  }
+                >
+                  {isSubmittingPurchaseOrder ? "Creating Order..." : "Create Order"}
                 </button>
               </div>
             </form>

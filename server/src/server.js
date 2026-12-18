@@ -7,6 +7,7 @@ require("dotenv").config();
 const Product = require("./models/Product");
 const StockMovement = require("./models/StockMovement");
 const Supplier = require("./models/Supplier");
+const PurchaseOrder = require("./models/PurchaseOrder");
 
 const app = express();
 
@@ -238,6 +239,18 @@ app.delete(
       });
     }
 
+    const hasOpenOrder = await PurchaseOrder.exists({
+      status: { $in: ["Pending", "Ordered"] },
+      "items.product": req.params.id,
+    });
+
+    if (hasOpenOrder) {
+      return res.status(409).json({
+        success: false,
+        message: "Product is used by an open purchase order",
+      });
+    }
+
     const product = await Product.findByIdAndDelete(req.params.id);
 
     if (!product) {
@@ -372,6 +385,18 @@ app.delete(
       });
     }
 
+    const hasOpenOrder = await PurchaseOrder.exists({
+      supplier: req.params.id,
+      status: { $in: ["Pending", "Ordered"] },
+    });
+
+    if (hasOpenOrder) {
+      return res.status(409).json({
+        success: false,
+        message: "Supplier is used by an open purchase order",
+      });
+    }
+
     const supplier = await Supplier.findByIdAndDelete(req.params.id);
 
     if (!supplier) {
@@ -385,6 +410,303 @@ app.delete(
       success: true,
       message: "Supplier deleted successfully",
       data: supplier,
+    });
+  })
+);
+
+// PURCHASE ORDERS
+
+function validatePurchaseOrder(body) {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.keys(body).some((field) => !["supplier", "items"].includes(field)) ||
+    !mongoose.isValidObjectId(body.supplier) ||
+    !Array.isArray(body.items) ||
+    body.items.length === 0
+  ) {
+    return false;
+  }
+
+  const productIds = new Set();
+
+  return body.items.every((item) => {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      Array.isArray(item) ||
+      Object.keys(item).some((field) => !["product", "quantity"].includes(field)) ||
+      !mongoose.isValidObjectId(item.product) ||
+      !Number.isSafeInteger(item.quantity) ||
+      item.quantity <= 0
+    ) {
+      return false;
+    }
+
+    const productId = String(item.product);
+    if (productIds.has(productId)) {
+      return false;
+    }
+
+    productIds.add(productId);
+    return true;
+  });
+}
+
+function toCurrencyMinorUnits(value) {
+  if (!Number.isFinite(value) || value < 0) {
+    return null;
+  }
+
+  const minorUnits = Math.round(value * 100);
+  return Number.isSafeInteger(minorUnits) && minorUnits / 100 === value
+    ? minorUnits
+    : null;
+}
+
+app.get(
+  "/api/purchase-orders",
+  asyncHandler(async (req, res) => {
+    const orders = await PurchaseOrder.find().sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      count: orders.length,
+      data: orders,
+    });
+  })
+);
+
+app.get(
+  "/api/purchase-orders/:id",
+  asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid purchase order ID",
+      });
+    }
+
+    const order = await PurchaseOrder.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Purchase order not found",
+      });
+    }
+
+    res.json({ success: true, data: order });
+  })
+);
+
+app.post(
+  "/api/purchase-orders",
+  asyncHandler(async (req, res) => {
+    if (!validatePurchaseOrder(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid purchase order information",
+      });
+    }
+
+    let order;
+    await mongoose.connection.transaction(async (session) => {
+      const supplier = await Supplier.findById(req.body.supplier).session(session);
+      if (!supplier) {
+        const error = new Error("Supplier not found");
+        error.status = 404;
+        throw error;
+      }
+
+      const requestedItems = req.body.items;
+      const products = await Product.find({
+        _id: { $in: requestedItems.map((item) => item.product) },
+      }).session(session);
+      const productsById = new Map(
+        products.map((product) => [String(product._id), product])
+      );
+
+      if (productsById.size !== requestedItems.length) {
+        const error = new Error("One or more products were not found");
+        error.status = 404;
+        throw error;
+      }
+
+      const items = requestedItems.map(({ product, quantity }) => {
+        const productData = productsById.get(String(product));
+        const unitPriceMinorUnits = toCurrencyMinorUnits(productData.price);
+        const lineTotalMinorUnits =
+          unitPriceMinorUnits === null
+            ? null
+            : unitPriceMinorUnits * quantity;
+
+        if (!Number.isSafeInteger(lineTotalMinorUnits)) {
+          const error = new Error(
+            "Product price or line total exceeds supported currency precision"
+          );
+          error.status = 400;
+          throw error;
+        }
+
+        return {
+          product: productData._id,
+          productName: productData.name,
+          sku: productData.sku,
+          unitPrice: unitPriceMinorUnits / 100,
+          quantity,
+          lineTotal: lineTotalMinorUnits / 100,
+          lineTotalMinorUnits,
+        };
+      });
+      const totalMinorUnits = items.reduce(
+        (sum, item) => sum + item.lineTotalMinorUnits,
+        0
+      );
+
+      if (!Number.isSafeInteger(totalMinorUnits)) {
+        const error = new Error("Purchase order total is out of range");
+        error.status = 400;
+        throw error;
+      }
+
+      const total = totalMinorUnits / 100;
+      const orderItems = items.map(({ lineTotalMinorUnits, ...item }) => item);
+
+      [order] = await PurchaseOrder.create(
+        [
+          {
+            supplier: supplier._id,
+            supplierName: supplier.name,
+            items: orderItems,
+            total,
+          },
+        ],
+        { session }
+      );
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Purchase order created successfully",
+      data: order,
+    });
+  })
+);
+
+app.patch(
+  "/api/purchase-orders/:id/status",
+  asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid purchase order ID",
+      });
+    }
+
+    const { status } = req.body || {};
+    if (!["Ordered", "Received", "Cancelled"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid purchase order status",
+      });
+    }
+
+    let order;
+    if (status === "Received") {
+      await mongoose.connection.transaction(async (session) => {
+        order = await PurchaseOrder.findOneAndUpdate(
+          { _id: req.params.id, status: "Ordered" },
+          { $set: { status: "Received" } },
+          { returnDocument: "after", session, runValidators: true }
+        );
+
+        if (!order) {
+          const existingOrder = await PurchaseOrder.findById(req.params.id).session(
+            session
+          );
+          const error = new Error(
+            existingOrder
+              ? `Cannot receive a purchase order with status ${existingOrder.status}`
+              : "Purchase order not found"
+          );
+          error.status = existingOrder ? 409 : 404;
+          throw error;
+        }
+
+        for (const item of order.items) {
+          const product = await Product.findOneAndUpdate(
+            {
+              _id: item.product,
+              quantity: { $lte: Number.MAX_SAFE_INTEGER - item.quantity },
+            },
+            { $inc: { quantity: item.quantity } },
+            {
+              returnDocument: "after",
+              runValidators: true,
+              session,
+            }
+          );
+
+          if (!product) {
+            const productExists = await Product.exists({
+              _id: item.product,
+            }).session(session);
+            const error = new Error(
+              productExists
+                ? `Stock quantity for "${item.productName}" would exceed the safe integer limit`
+                : `Product "${item.productName}" no longer exists`
+            );
+            error.status = 409;
+            throw error;
+          }
+
+          await StockMovement.create(
+            [
+              {
+                product: product._id,
+                productName: item.productName,
+                type: "IN",
+                quantity: item.quantity,
+                note: `Purchase order ${order._id}`,
+              },
+            ],
+            { session }
+          );
+        }
+      });
+    } else {
+      const orderBeforeUpdate = await PurchaseOrder.findById(req.params.id);
+      if (!orderBeforeUpdate) {
+        return res.status(404).json({
+          success: false,
+          message: "Purchase order not found",
+        });
+      }
+
+      const allowedSourceStatuses =
+        status === "Ordered" ? ["Pending"] : ["Pending", "Ordered"];
+      order = await PurchaseOrder.findOneAndUpdate(
+        {
+          _id: req.params.id,
+          status: { $in: allowedSourceStatuses },
+        },
+        { $set: { status } },
+        { returnDocument: "after", runValidators: true }
+      );
+
+      if (!order) {
+        return res.status(409).json({
+          success: false,
+          message: `Cannot change a purchase order with status ${orderBeforeUpdate.status} to ${status}`,
+        });
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `Purchase order marked ${status.toLowerCase()} successfully`,
+      data: order,
     });
   })
 );
@@ -761,6 +1083,7 @@ async function startServer() {
       Product.init(),
       StockMovement.init(),
       Supplier.init(),
+      PurchaseOrder.init(),
     ]);
 
     app.listen(PORT, () => {
