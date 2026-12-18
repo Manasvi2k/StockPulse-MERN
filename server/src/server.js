@@ -1,4 +1,5 @@
 const express = require("express");
+const helmet = require("helmet");
 const cors = require("cors");
 const mongoose = require("mongoose");
 const cookieParser = require("cookie-parser");
@@ -14,6 +15,8 @@ const Supplier = require("./models/Supplier");
 const PurchaseOrder = require("./models/PurchaseOrder");
 
 const app = express();
+
+app.use(helmet());
 
 const PORT = process.env.PORT || 5000;
 
