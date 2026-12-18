@@ -532,6 +532,14 @@ td {
   color: #697188;
 }
 
+.low-stock-row td {
+  background: #fffaf1;
+}
+
+.low-stock-row td:first-child {
+  box-shadow: inset 3px 0 #e5a43a;
+}
+
 .product-cell {
   display: flex;
   align-items: center;
@@ -569,6 +577,11 @@ td {
 .low {
   color: #d58f2b;
   background: #fff2dd;
+}
+
+.restock-suggestion {
+  color: #a76b17;
+  font-weight: 700;
 }
 
 .empty-state {

@@ -1132,6 +1132,7 @@ function App() {
                         <th>CATEGORY</th>
                         <th>AVAILABLE QUANTITY</th>
                         <th>MINIMUM STOCK</th>
+                        <th>SUGGESTED RESTOCK</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1149,6 +1150,11 @@ function App() {
                           <td>{product.category}</td>
                           <td>{product.quantity} units</td>
                           <td>{product.minStock} units</td>
+                          <td>
+                            <span className="restock-suggestion">
+                              {product.minStock - product.quantity + 1} units
+                            </span>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1190,6 +1196,7 @@ function App() {
                     <th>SKU</th>
                     <th>CATEGORY</th>
                     <th>QUANTITY</th>
+                    <th>MIN STOCK</th>
                     <th>PRICE</th>
                     <th>STATUS</th>
                     <th>ACTIONS</th>
@@ -1202,7 +1209,10 @@ function App() {
                       product.quantity <= product.minStock;
 
                     return (
-                      <tr key={product._id || product.id}>
+                      <tr
+                        key={product._id || product.id}
+                        className={isLow ? "low-stock-row" : ""}
+                      >
                         <td>
                           <div className="product-cell">
                             <div className="product-avatar">
@@ -1216,6 +1226,7 @@ function App() {
                         <td>{product.sku}</td>
                         <td>{product.category}</td>
                         <td>{product.quantity} units</td>
+                        <td>{product.minStock} units</td>
                         <td>{currency(product.price)}</td>
 
                         <td>
