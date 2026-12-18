@@ -1,416 +1,316 @@
-<div align="center">
- 
-# 📦 StockPulse
-### Smart Inventory. Smarter Business.
- 
-**A Modern Real-Time Inventory & Stock Management System**
- 
-An intelligent inventory management platform designed
-to help businesses track stock, monitor sales,
-manage suppliers, and make smarter inventory decisions.
- 
-![MERN Stack](https://img.shields.io/badge/Stack-MERN-4CAF50?style=for-the-badge)
-![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge)
-![Node.js](https://img.shields.io/badge/Backend-Node.js-339933?style=for-the-badge)
-![MongoDB](https://img.shields.io/badge/Database-MongoDB-47A248?style=for-the-badge)
-![Express](https://img.shields.io/badge/API-Express.js-black?style=for-the-badge)
- 
-</div>
- 
----
- 
-## 🌟 About StockPulse
- 
-StockPulse is a full-stack inventory management application
-built using the MERN stack.
- 
-It helps small businesses, shops, and warehouses efficiently
-manage products, monitor inventory movements, and prevent
-unexpected stock shortages.
- 
-The application aims to replace manual inventory tracking
-with a centralized, modern, and easy-to-use platform.
- 
----
- 
+# StockPulse – Smart Inventory Management System
+
+A MERN-stack inventory management application designed to help businesses manage products, monitor stock levels, track inventory movements, manage suppliers, and organize purchase orders through a centralized dashboard.
+
+## 📌 Project Overview
+
+StockPulse is a full-stack inventory management system built using MongoDB, Express.js, React.js, and Node.js.
+
+The application helps businesses maintain accurate inventory records, monitor stock availability, identify low-stock products, and manage day-to-day inventory operations.
+
+It also supports user authentication and separate workspaces so that each user can manage their own inventory independently.
+
 ## 🎯 Problem Statement
- 
-Many shops and warehouses still manage inventory
-using spreadsheets or manual records.
- 
-This creates several challenges:
- 
-- ❌ Unexpected stock shortages
-- ❌ Inaccurate inventory quantities
-- ❌ Difficulty tracking sales and purchases
-- ❌ Poor supplier management
-- ❌ Lack of real-time inventory visibility
-- ❌ Time-consuming manual stock updates
- 
-### 💡 Our Solution
- 
-StockPulse provides a centralized platform where businesses
-can manage inventory, record stock movements, monitor
-product availability, and analyze sales.
- 
----
- 
-## ✨ Features
- 
-### 📊 Interactive Dashboard
-- Inventory overview
-- Total products
-- Inventory valuation
-- Sales statistics
-- Low-stock indicators
-- Interactive analytics charts
- 
+
+Managing inventory manually can lead to:
+
+- Incorrect stock records.
+- Difficulty tracking stock-in and stock-out activities.
+- Delayed identification of low-stock products.
+- Disorganized supplier and purchase order information.
+- Limited visibility into inventory performance.
+
+## 💡 Solution
+
+StockPulse provides a centralized web application that simplifies inventory operations through product management, stock tracking, supplier management, purchase orders, inventory history, and reporting.
+
+## ✨ Key Features
+
+### 📊 Dashboard
+- Centralized inventory overview.
+- Quick access to important inventory information.
+- Summary of stock-related activities.
+
 ### 📦 Product Management
-- Add new products
-- Edit product information
-- View inventory details
-- Organize products by category
-- Search and filter products
-- Track product quantities
- 
-### 📥 Stock-In Management
-- Record incoming inventory
-- Update product quantities
-- Track purchase-related stock movements
- 
-### 📤 Stock-Out Management
-- Record outgoing inventory
-- Automatically reduce available stock
-- Prevent transactions with insufficient stock
- 
-### 🚨 Low-Stock Alerts
-- Set minimum stock thresholds
-- Identify products requiring restocking
-- Display inventory warnings
- 
+- Add, view, update, and manage products.
+- Maintain product details and SKU information.
+- Track available quantities and minimum stock levels.
+
+### 🔄 Stock Management
+- Record stock-in and stock-out operations.
+- Update product quantities.
+- Maintain inventory movement records.
+
+### ⚠️ Low-Stock Alerts
+- Identify products that reach or fall below their minimum stock levels.
+- Monitor inventory that requires replenishment.
+
 ### 🚚 Supplier Management
-- Store supplier information
-- View supplier contact details
-- Associate products with suppliers
- 
-### 📈 Sales Analytics
-- Monitor recorded sales
-- View revenue statistics
-- Analyze inventory performance
-- Display sales visualizations
- 
+- Add and manage supplier information.
+- Maintain supplier contact details.
+- Associate suppliers with purchase orders.
+
+### 📋 Purchase Order Management
+- Create and manage purchase orders.
+- Associate orders with suppliers and products.
+- Track purchase order information and status.
+
 ### 📜 Inventory History
-- Track stock-in transactions
-- Track stock-out transactions
-- Maintain inventory movement records
- 
-### ⚡ Real-Time Updates
-- Automatically refresh inventory information
-- Synchronize stock changes across connected clients
- 
-### 🎨 Modern User Interface
-- Professional dashboard design
-- Responsive layout
-- Sidebar navigation
-- Interactive cards
-- Modern tables and forms
-- User-friendly notifications
- 
----
- 
+- Maintain a record of stock movements.
+- View previous inventory transactions.
+- Track changes in stock quantities.
+
+### 📈 Inventory Reports
+- View inventory-related reports.
+- Export supported inventory data to CSV.
+
+### 🔐 Authentication and Security
+- User registration and login.
+- Password hashing using bcrypt.
+- JWT-based authentication using HTTP-only cookies.
+- Protected API endpoints.
+- Authentication rate limiting and request-origin protection.
+
+### 👥 Multi-User Workspace Isolation
+- Each user has an independent inventory workspace.
+- Users can access only their own products, suppliers, purchase orders, and stock movements.
+- Database queries are scoped to the authenticated user.
+- Compound unique indexes help enforce user-specific product SKU and supplier email uniqueness.
+
 ## 🛠️ Technology Stack
- 
-| Technology | Purpose |
-|------------|---------|
-| React.js | Frontend user interface |
-| Node.js | Backend runtime |
-| Express.js | REST API development |
-| MongoDB | Database |
-| Mongoose | Database modeling |
-| Socket.IO | Real-time communication |
-| CSS | Styling and responsiveness |
-| Git | Version control |
-| GitHub | Project hosting |
-| VS Code | Development environment |
-| Code0 | AI-assisted development |
- 
----
- 
-## 🏗️ Application Architecture
- 
+
+| Category | Technologies |
+|---|---|
+| Frontend | React.js, Vite |
+| Backend | Node.js, Express.js |
+| Database | MongoDB Atlas |
+| ODM | Mongoose |
+| Authentication | JWT, bcrypt |
+| API | REST API |
+| Styling | CSS |
+| Version Control | Git, GitHub |
+| Frontend Deployment | Vercel |
+| Backend Deployment | Render |
+| Development Assistance | AI-assisted development tools |
+
+## 🏗️ System Architecture
+
 StockPulse follows a client-server architecture.
- 
+
+1. **Frontend:** React provides the user interface and communicates with the backend.
+2. **Backend:** Node.js and Express.js handle API requests, authentication, and business logic.
+3. **Database:** MongoDB Atlas stores user accounts and inventory-related records.
+4. **Authentication:** JWT-based sessions protect private application routes and API endpoints.
+
 ```text
-          React Frontend
-                |
-                |
-           REST API
-                |
-                |
-       Node.js + Express
-                |
-                |
-             MongoDB
+             User
+              |
+              v
+       React Frontend
+              |
+              v
+       Express REST API
+              |
+       Authentication
+              |
+              v
+        Mongoose ODM
+              |
+              v
+        MongoDB Atlas
 ```
- 
-### Application Layers
- 
-**Frontend Layer**
- 
-Responsible for:
-- Rendering pages
-- Handling user interactions
-- Displaying inventory information
-- Communicating with backend APIs
- 
-**Backend Layer**
- 
-Responsible for:
-- Processing API requests
-- Business logic
-- Input validation
-- Inventory calculations
-- Error handling
- 
-**Database Layer**
- 
-Responsible for storing:
-- Products
-- Suppliers
-- Inventory transactions
-- Stock movement history
- 
----
- 
-## 📂 Project Structure
- 
-```text
-StockPulse/
-│
-├── client/
-│   └── React frontend
-│
-├── server/
-│   └── Node.js + Express backend
-│
-└── README.md
-```
- 
-Note: The detailed structure will be updated
-as development progresses.
- 
----
- 
-## ⚙️ Installation & Setup
- 
+
+## 🔒 Data Security and User Isolation
+
+The application implements user-level data separation.
+
+- Inventory records are associated with their respective user accounts.
+- Protected routes require authentication.
+- Database operations use the authenticated user's ID.
+- Product SKU uniqueness is enforced per user.
+- Supplier email uniqueness is enforced per user.
+- Existing inventory records were migrated and verified against their respective user accounts.
+
+## 📸 Application Screenshots
+
+The following screenshots demonstrate the main features and user interface of StockPulse.
+
+### 1. Dashboard
+
+![StockPulse Dashboard](screenshots/Dashboard.png)
+
+### 2. Product Management
+
+![StockPulse Products](screenshots/Products.png)
+
+### 3. Stock Movements
+
+![Stock Movements](screenshots/Stock_movements.png)
+
+### 4. Supplier Management
+
+![StockPulse Suppliers](screenshots/Suppliers.png)
+
+### 5. Inventory History
+
+![Inventory History](screenshots/Inventory_history.png)
+
+### 6. Low-Stock Alerts
+
+![Low Stock Alerts](screenshots/Low_stock_alerts.png)
+
+### 7. Purchase Orders
+
+![Purchase Orders](screenshots/Purchase_orders.png)
+
+### 8. Inventory Reports
+
+![Inventory Reports](screenshots/Inventory_reports.png)
+
+## 🚀 Live Application
+
+- **Frontend:** https://stock-pulse-mern.vercel.app/
+- **Backend:** https://stockpulse-api-z71q.onrender.com
+- **GitHub Repository:** https://github.com/Manasvi2k/StockPulse-MERN
+
+## 💻 Local Installation and Setup
+
+Follow these steps to run StockPulse on your local machine.
+
 ### Prerequisites
- 
-Install the following software:
- 
-- Node.js
-- MongoDB or MongoDB Atlas access
-- Visual Studio Code
+
+- Node.js and npm
+- MongoDB Atlas account or a local MongoDB instance
 - Git
- 
+
 ### 1. Clone the Repository
- 
+
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/Manasvi2k/StockPulse-MERN.git
+cd StockPulse-MERN
 ```
- 
-### 2. Navigate to the Project
- 
-```bash
-cd StockPulse
-```
- 
-### 3. Install Frontend Dependencies
- 
-```bash
-cd client
-npm install
-```
- 
-### 4. Install Backend Dependencies
- 
-Open another terminal:
- 
+
+### 2. Backend Setup
+
 ```bash
 cd server
 npm install
 ```
- 
-### 5. Configure Environment Variables
- 
-Create a `.env` file inside the server folder.
- 
-```env
-PORT=5000
-MONGO_URI=YOUR_MONGODB_CONNECTION_STRING
+
+Create a `.env` file inside the `server` directory using the provided `.env.example` as a reference.
+
+Configure the required environment variables with your own values. Do not commit your `.env` file.
+
+Start the backend:
+
+```bash
+npm start
 ```
- 
-Never commit actual database credentials.
- 
-### 6. Start the Backend
- 
+
+### 3. Frontend Setup
+
+Open another terminal:
+
+```bash
+cd client
+npm install
+```
+
+Create a `.env` file inside the `client` directory using `client/.env.example` as a reference.
+
+Configure the backend API URL as required.
+
+Start the frontend:
+
 ```bash
 npm run dev
 ```
- 
-### 7. Start the Frontend
- 
-In the client terminal:
- 
-```bash
-npm run dev
+
+Open the local URL displayed by Vite in your browser.
+
+## 🧪 Testing and Verification
+
+The backend API tests were executed successfully.
+
+**Test results:**
+- Total tests: 5
+- Passed: 5
+- Failed: 0
+
+The tests cover:
+
+- Backend health check and database connection.
+- Rejection of unauthenticated protected API requests.
+- Registration validation.
+- Login validation.
+- Authentication requirements for account endpoints.
+
+Additional manual verification was performed for multi-user workspace isolation to confirm that users cannot view one another's inventory records.
+
+## 📁 Project Structure
+
+```text
+StockPulse-MERN/
+│
+├── client/
+│   ├── public/
+│   ├── src/
+│   ├── .env.example
+│   └── package.json
+│
+├── server/
+│   ├── src/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   └── server.js
+│   ├── scripts/
+│   ├── test/
+│   ├── .env.example
+│   └── package.json
+│
+├── screenshots/
+│   ├── Dashboard.png
+│   ├── Products.png
+│   ├── Stock_movements.png
+│   ├── Suppliers.png
+│   ├── Inventory_history.png
+│   ├── Low_stock_alerts.png
+│   ├── Purchase_orders.png
+│   └── Inventory_reports.png
+│
+└── README.md
 ```
- 
-The exact development commands will be finalized
-after application setup.
- 
----
- 
-## 📸 Application Screenshots
- 
-Screenshots will be added after implementation.
- 
-### Dashboard
-Coming soon.
- 
-### Product Management
-Coming soon.
- 
-### Stock Management
-Coming soon.
- 
-### Sales Analytics
-Coming soon.
- 
-### Low-Stock Alerts
-Coming soon.
- 
----
- 
-## 🧪 Testing & Validation
- 
-The following workflows will be verified:
- 
-- Product creation and validation
-- Product editing
-- Duplicate SKU handling
-- Stock-in transactions
-- Stock-out transactions
-- Insufficient-stock prevention
-- Low-stock alerts
-- Supplier management
-- Inventory history
-- Backend API responses
-- Database persistence
-- Real-time inventory synchronization
- 
-Test results will be documented after execution.
- 
----
- 
-## 🤖 AI-Assisted Development with Code0
- 
-This project incorporates the Code0 VS Code Extension
-as part of its development workflow.
- 
-Code0 will be used to support code understanding,
-implementation reviews, debugging, and testing.
- 
-### Planned Code0 Development Activities
- 
-**Activity 1: Application Architecture**
- 
-Explore the relationship between frontend components,
-backend APIs, and MongoDB models.
- 
-**Activity 2: React Component Development**
- 
-Review component organization and dashboard functionality.
- 
-**Activity 3: Backend API Development**
- 
-Review REST API endpoints, validation, and error handling.
- 
-**Activity 4: Database Integration**
- 
-Review MongoDB schemas and inventory update logic.
- 
-**Activity 5: Debugging and Testing**
- 
-Investigate errors and review major application workflows.
- 
-### Independent Verification
- 
-For each activity, the developer will document:
- 
-1. The task given to Code0
-2. How Code0 assisted
-3. The implementation decisions
-4. What was manually tested
-5. The final observed outcome
- 
-The completed activity log will be added
-after these tasks are performed.
- 
----
- 
-## 📌 Development Status
- 
-🚧 Currently under active development.
- 
-Features, screenshots, test results, and
-documentation will be updated as the project progresses.
- 
----
- 
+
+## 📚 Learning Outcomes
+
+Developing StockPulse provided practical experience in:
+
+- Building a full-stack MERN application.
+- Developing REST APIs using Node.js and Express.js.
+- Designing MongoDB schemas and database relationships.
+- Implementing authentication and authorization.
+- Managing user-specific data and workspace isolation.
+- Integrating frontend and backend applications.
+- Testing backend APIs.
+- Deploying applications using Vercel and Render.
+- Using Git and GitHub for version control.
+- Debugging and improving a real-world application.
+
 ## 🔮 Future Enhancements
- 
-Potential improvements include:
- 
-- User authentication
-- Role-based access control
-- Barcode scanning
-- Invoice generation
-- Purchase order management
-- Email notifications
-- Product image uploads
-- Advanced inventory forecasting
- 
----
- 
-## 🎓 Learning Outcomes
- 
-This project aims to demonstrate:
- 
-- Full-stack MERN development
-- REST API implementation
-- MongoDB database integration
-- React component development
-- Real-time application functionality
-- Error handling and input validation
-- Responsive UI development
-- AI-assisted development
-- Testing and independent debugging
-- GitHub project documentation
- 
----
- 
-## 📜 License
- 
-License selection pending.
- 
----
- 
-<div align="center">
- 
-### 💜 StockPulse
- 
-**Know Your Stock. Grow Your Business.**
- 
-Built with the MERN Stack.
- 
-</div>
+
+- Advanced inventory analytics and visualizations.
+- Automated purchase order notifications.
+- Barcode scanning and product identification.
+- Enhanced reporting and downloadable reports.
+- Additional role-based access controls.
+- More comprehensive automated testing.
+
+## 👩‍💻 Development
+
+StockPulse was developed as a practical full-stack project to apply software development concepts to a real-world inventory management problem.
+
+AI-assisted development tools were used as supplementary aids during implementation, debugging, and documentation. The project was tested and verified through API tests and manual application workflows.
+
+## 📄 License
+
+This project is currently intended for educational and portfolio demonstration purposes.
