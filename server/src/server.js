@@ -81,6 +81,23 @@ function validateProductUpdate(body) {
 }
 
 function validateSupplier(body) {
+  const allowedFields = [
+    "name",
+    "contactPerson",
+    "email",
+    "phone",
+    "address",
+  ];
+
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.keys(body).some((field) => !allowedFields.includes(field))
+  ) {
+    return false;
+  }
+
   const { name, contactPerson = "", email, phone = "", address = "" } = body;
 
   return (
@@ -251,6 +268,94 @@ app.post(
     res.status(201).json({
       success: true,
       message: "Supplier created successfully",
+      data: supplier,
+    });
+  })
+);
+
+// UPDATE SUPPLIER
+
+app.put(
+  "/api/suppliers/:id",
+  asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid supplier ID",
+      });
+    }
+
+    if (!validateSupplier(req.body || {})) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid supplier information",
+      });
+    }
+
+    const {
+      name,
+      contactPerson = "",
+      email,
+      phone = "",
+      address = "",
+    } = req.body;
+
+    const supplier = await Supplier.findByIdAndUpdate(
+      req.params.id,
+      {
+        $set: {
+          name: name.trim(),
+          contactPerson: contactPerson.trim(),
+          email: email.trim().toLowerCase(),
+          phone: phone.trim(),
+          address: address.trim(),
+        },
+      },
+      {
+        returnDocument: "after",
+        runValidators: true,
+      }
+    );
+
+    if (!supplier) {
+      return res.status(404).json({
+        success: false,
+        message: "Supplier not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Supplier updated successfully",
+      data: supplier,
+    });
+  })
+);
+
+// DELETE SUPPLIER
+
+app.delete(
+  "/api/suppliers/:id",
+  asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid supplier ID",
+      });
+    }
+
+    const supplier = await Supplier.findByIdAndDelete(req.params.id);
+
+    if (!supplier) {
+      return res.status(404).json({
+        success: false,
+        message: "Supplier not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Supplier deleted successfully",
       data: supplier,
     });
   })
