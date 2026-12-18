@@ -139,8 +139,11 @@ function App() {
   const [stockError, setStockError] = useState("");
   const [showSupplierForm, setShowSupplierForm] = useState(false);
   const [newSupplier, setNewSupplier] = useState(emptySupplier);
+  const [editingSupplier, setEditingSupplier] = useState(null);
   const [isSubmittingSupplier, setIsSubmittingSupplier] = useState(false);
   const [supplierFormError, setSupplierFormError] = useState("");
+  const [deletingSupplierId, setDeletingSupplierId] = useState(null);
+  const [supplierActionError, setSupplierActionError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -556,7 +559,26 @@ function App() {
     }
   }
 
-  async function addSupplier(event) {
+  function openSupplierForm(supplier = null) {
+    setEditingSupplier(supplier);
+    setNewSupplier(
+      supplier
+        ? {
+            name: supplier.name,
+            contactPerson: supplier.contactPerson || "",
+            email: supplier.email,
+            phone: supplier.phone || "",
+            address: supplier.address || "",
+          }
+        : emptySupplier
+    );
+    setSupplierFormError("");
+    setSupplierActionError("");
+    setSuccessMessage("");
+    setShowSupplierForm(true);
+  }
+
+  async function saveSupplier(event) {
     event.preventDefault();
 
     const supplier = {
@@ -589,17 +611,27 @@ function App() {
     setIsSubmittingSupplier(true);
 
     try {
-      await fetchApiData("/suppliers", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(supplier),
-      });
+      await fetchApiData(
+        editingSupplier
+          ? `/suppliers/${editingSupplier._id}`
+          : "/suppliers",
+        {
+          method: editingSupplier ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(supplier),
+        }
+      );
 
       setNewSupplier(emptySupplier);
       setShowSupplierForm(false);
-      setSuccessMessage("Supplier created successfully.");
+      setEditingSupplier(null);
+      setSuccessMessage(
+        editingSupplier
+          ? "Supplier updated successfully."
+          : "Supplier created successfully."
+      );
       setSuppliersReloadKey((key) => key + 1);
     } catch (error) {
       setSupplierFormError(
@@ -609,6 +641,33 @@ function App() {
       );
     } finally {
       setIsSubmittingSupplier(false);
+    }
+  }
+
+  async function deleteSupplier(supplier) {
+    const confirmed = window.confirm(
+      `Delete supplier "${supplier.name}"? This action cannot be undone.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingSupplierId(supplier._id);
+    setSupplierActionError("");
+    setSuccessMessage("");
+
+    try {
+      await fetchApiData(`/suppliers/${supplier._id}`, {
+        method: "DELETE",
+      });
+
+      setSuccessMessage(`Supplier "${supplier.name}" deleted successfully.`);
+      setSuppliersReloadKey((key) => key + 1);
+    } catch (error) {
+      setSupplierActionError(error.message);
+    } finally {
+      setDeletingSupplierId(null);
     }
   }
 
@@ -770,8 +829,7 @@ function App() {
               onClick={() => {
                 setSuccessMessage("");
                 if (activePage === "Suppliers") {
-                  setSupplierFormError("");
-                  setShowSupplierForm(true);
+                  openSupplierForm();
                 } else {
                   setSubmitError("");
                   setShowModal(true);
@@ -950,6 +1008,12 @@ function App() {
                 </div>
               )}
 
+              {supplierActionError && (
+                <div className="data-status data-error alerts-status" role="alert">
+                  {supplierActionError}
+                </div>
+              )}
+
               {isSuppliersLoading && (
                 <p className="empty-state" role="status">
                   Loading suppliers...
@@ -970,6 +1034,7 @@ function App() {
                         <th>EMAIL</th>
                         <th>PHONE</th>
                         <th>ADDRESS</th>
+                        <th>ACTIONS</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -980,6 +1045,31 @@ function App() {
                           <td>{supplier.email}</td>
                           <td>{supplier.phone || "—"}</td>
                           <td>{supplier.address || "—"}</td>
+                          <td>
+                            <div className="supplier-actions">
+                              <button
+                                type="button"
+                                onClick={() => openSupplierForm(supplier)}
+                                disabled={Boolean(deletingSupplierId)}
+                                aria-label={`Edit ${supplier.name}`}
+                              >
+                                <Pencil size={13} />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="delete-supplier-action"
+                                onClick={() => deleteSupplier(supplier)}
+                                disabled={Boolean(deletingSupplierId)}
+                                aria-label={`Delete ${supplier.name}`}
+                              >
+                                <Trash2 size={13} />
+                                {deletingSupplierId === supplier._id
+                                  ? "Deleting..."
+                                  : "Delete"}
+                              </button>
+                            </div>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1410,6 +1500,7 @@ function App() {
               event.target === event.currentTarget
             ) {
               setShowSupplierForm(false);
+              setEditingSupplier(null);
             }
           }}
         >
@@ -1417,16 +1508,23 @@ function App() {
             className="modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Add supplier"
+            aria-label={editingSupplier ? "Edit supplier" : "Add supplier"}
           >
             <div className="modal-header">
               <div>
-                <h2>Add Supplier</h2>
-                <p>Enter supplier details below.</p>
+                <h2>{editingSupplier ? "Edit Supplier" : "Add Supplier"}</h2>
+                <p>
+                  {editingSupplier
+                    ? "Update supplier details below."
+                    : "Enter supplier details below."}
+                </p>
               </div>
               <button
                 className="close-btn"
-                onClick={() => setShowSupplierForm(false)}
+                onClick={() => {
+                  setShowSupplierForm(false);
+                  setEditingSupplier(null);
+                }}
                 aria-label="Close"
                 disabled={isSubmittingSupplier}
               >
@@ -1434,7 +1532,7 @@ function App() {
               </button>
             </div>
 
-            <form onSubmit={addSupplier}>
+            <form onSubmit={saveSupplier}>
               <div className="form-grid">
                 {[
                   ["name", "Supplier Name", "text", true],
@@ -1484,7 +1582,10 @@ function App() {
                 <button
                   type="button"
                   className="cancel-btn"
-                  onClick={() => setShowSupplierForm(false)}
+                  onClick={() => {
+                    setShowSupplierForm(false);
+                    setEditingSupplier(null);
+                  }}
                   disabled={isSubmittingSupplier}
                 >
                   Cancel
@@ -1494,7 +1595,13 @@ function App() {
                   className="primary-btn"
                   disabled={isSubmittingSupplier}
                 >
-                  {isSubmittingSupplier ? "Saving Supplier..." : "Save Supplier"}
+                  {isSubmittingSupplier
+                    ? editingSupplier
+                      ? "Saving Changes..."
+                      : "Saving Supplier..."
+                    : editingSupplier
+                      ? "Save Changes"
+                      : "Save Supplier"}
                 </button>
               </div>
             </form>

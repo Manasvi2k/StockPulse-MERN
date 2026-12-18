@@ -735,6 +735,45 @@ footer {
   min-width: 150px;
 }
 
+.supplier-actions {
+  display: flex;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.supplier-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #e1def3;
+  border-radius: 7px;
+  background: #f7f5ff;
+  color: #6652c6;
+  padding: 7px 9px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.supplier-actions button:hover {
+  background: #efecff;
+}
+
+.supplier-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.supplier-actions .delete-supplier-action {
+  border-color: #f1d9d7;
+  background: #fff7f6;
+  color: #b34d45;
+}
+
+.supplier-actions .delete-supplier-action:hover {
+  background: #ffefed;
+}
+
 .supplier-address {
   grid-column: 1 / -1;
 }
