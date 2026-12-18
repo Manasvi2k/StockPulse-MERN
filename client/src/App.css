@@ -244,6 +244,24 @@ input:focus-visible {
   gap: 7px;
 }
 
+.live-status.connecting {
+  background: #fff8ed;
+  color: #a8752b;
+}
+
+.live-status.connecting .live-dot {
+  background: #e1a24a;
+}
+
+.live-status.disconnected {
+  background: #fff0ef;
+  color: #b34d45;
+}
+
+.live-status.disconnected .live-dot {
+  background: #d56b64;
+}
+
 .live-dot {
   width: 7px;
   height: 7px;

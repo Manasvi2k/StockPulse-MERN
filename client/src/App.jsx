@@ -458,7 +458,20 @@ function App() {
       maximumFractionDigits: 0,
     }).format(amount);
 
+  const apiConnectionStatus = isLoading
+    ? "Connecting..."
+    : loadError
+      ? "Disconnected"
+      : "Live mode";
+  const apiConnectionClass = isLoading
+    ? "connecting"
+    : loadError
+      ? "disconnected"
+      : "connected";
+
   function retryLoadingData() {
+    setIsLoading(true);
+    setLoadError("");
     setReloadKey((key) => key + 1);
   }
 
@@ -1141,9 +1154,13 @@ function App() {
             <strong>{activePage}</strong>
           </div>
           <div className="top-right">
-            <span className="live-status">
+            <span
+              className={`live-status ${apiConnectionClass}`}
+              role="status"
+              aria-live="polite"
+            >
               <span className="live-dot"></span>
-              Demo mode
+              {apiConnectionStatus}
             </span>
 
             <button
