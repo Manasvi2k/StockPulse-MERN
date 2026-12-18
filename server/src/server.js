@@ -6,6 +6,7 @@ require("dotenv").config();
 
 const Product = require("./models/Product");
 const StockMovement = require("./models/StockMovement");
+const Supplier = require("./models/Supplier");
 
 const app = express();
 
@@ -55,6 +56,49 @@ function validateProduct(body) {
   );
 }
 
+function validateProductUpdate(body) {
+  const allowedFields = ["name", "sku", "category", "price", "minStock"];
+
+  return (
+    body &&
+    typeof body === "object" &&
+    !Array.isArray(body) &&
+    Object.keys(body).length === allowedFields.length &&
+    Object.keys(body).every((field) => allowedFields.includes(field)) &&
+    typeof body.name === "string" &&
+    body.name.trim().length > 0 &&
+    body.name.trim().length <= 100 &&
+    typeof body.sku === "string" &&
+    body.sku.trim().length > 0 &&
+    typeof body.category === "string" &&
+    body.category.trim().length > 0 &&
+    typeof body.price === "number" &&
+    Number.isFinite(body.price) &&
+    body.price >= 0 &&
+    Number.isSafeInteger(body.minStock) &&
+    body.minStock >= 0
+  );
+}
+
+function validateSupplier(body) {
+  const { name, contactPerson = "", email, phone = "", address = "" } = body;
+
+  return (
+    typeof name === "string" &&
+    name.trim().length > 0 &&
+    name.trim().length <= 100 &&
+    typeof email === "string" &&
+    email.trim().length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
+    typeof contactPerson === "string" &&
+    contactPerson.trim().length <= 100 &&
+    typeof phone === "string" &&
+    phone.trim().length <= 30 &&
+    typeof address === "string" &&
+    address.trim().length <= 500
+  );
+}
+
 // HEALTH CHECK
 
 app.get("/api/health", (req, res) => {
@@ -81,6 +125,133 @@ app.get(
       success: true,
       count: products.length,
       data: products,
+    });
+  })
+);
+
+// UPDATE PRODUCT DETAILS WITHOUT CHANGING STOCK
+
+app.put(
+  "/api/products/:id",
+  asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID",
+      });
+    }
+
+    if (!validateProductUpdate(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product information",
+      });
+    }
+
+    const { name, sku, category, price, minStock } = req.body;
+    const product = await Product.findByIdAndUpdate(
+      req.params.id,
+      {
+        $set: {
+          name: name.trim(),
+          sku: sku.trim().toUpperCase(),
+          category: category.trim(),
+          price,
+          minStock,
+        },
+      },
+      {
+        returnDocument: "after",
+        runValidators: true,
+      }
+    );
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Product updated successfully",
+      data: product,
+    });
+  })
+);
+
+// DELETE PRODUCT WITHOUT DELETING ITS STOCK HISTORY
+
+app.delete(
+  "/api/products/:id",
+  asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID",
+      });
+    }
+
+    const product = await Product.findByIdAndDelete(req.params.id);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Product deleted successfully",
+      data: product,
+    });
+  })
+);
+
+// GET ALL SUPPLIERS
+
+app.get(
+  "/api/suppliers",
+  asyncHandler(async (req, res) => {
+    const suppliers = await Supplier.find().sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      count: suppliers.length,
+      data: suppliers,
+    });
+  })
+);
+
+// CREATE SUPPLIER
+
+app.post(
+  "/api/suppliers",
+  asyncHandler(async (req, res) => {
+    if (!validateSupplier(req.body || {})) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid supplier information",
+      });
+    }
+
+    const { name, contactPerson = "", email, phone = "", address = "" } =
+      req.body;
+
+    const supplier = await Supplier.create({
+      name: name.trim(),
+      contactPerson: contactPerson.trim(),
+      email: email.trim().toLowerCase(),
+      phone: phone.trim(),
+      address: address.trim(),
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Supplier created successfully",
+      data: supplier,
     });
   })
 );
@@ -316,7 +487,10 @@ app.use((err, req, res, next) => {
   if (err.code === 11000) {
     return res.status(409).json({
       success: false,
-      message: "Product SKU already exists",
+      message:
+        err.keyPattern?.email
+          ? "A supplier with this email already exists"
+          : "Product SKU already exists",
     });
   }
 
@@ -358,6 +532,7 @@ async function startServer() {
     await Promise.all([
       Product.init(),
       StockMovement.init(),
+      Supplier.init(),
     ]);
 
     app.listen(PORT, () => {
