@@ -1,253 +1,179 @@
 # StockPulse – Smart Inventory Management System
 
-A MERN-stack inventory management application designed to help businesses manage products, monitor stock levels, track inventory movements, manage suppliers, and organize purchase orders through a centralized dashboard.
+## Project Overview
 
-## 📌 Project Overview
+StockPulse is a MERN stack-based web application designed to help businesses manage inventory operations, track stock movements, monitor low-stock products, organize suppliers, manage purchase orders, and review inventory reports.
 
-StockPulse is a full-stack inventory management system built using MongoDB, Express.js, React.js, and Node.js.
+The application provides a centralized dashboard for monitoring inventory information and managing day-to-day stock operations. It also implements user authentication and independent user workspaces to ensure that each user can manage their own inventory records securely.
 
-The application helps businesses maintain accurate inventory records, monitor stock availability, identify low-stock products, and manage day-to-day inventory operations.
+The main objective of StockPulse is to simplify inventory management, improve stock visibility, reduce manual tracking efforts, and provide a structured way to manage inventory operations.
 
-It also supports user authentication and separate workspaces so that each user can manage their own inventory independently.
-
-## 🎯 Problem Statement
-
-Managing inventory manually can lead to:
-
-- Incorrect stock records.
-- Difficulty tracking stock-in and stock-out activities.
-- Delayed identification of low-stock products.
-- Disorganized supplier and purchase order information.
-- Limited visibility into inventory performance.
-
-## 💡 Solution
-
-StockPulse provides a centralized web application that simplifies inventory operations through product management, stock tracking, supplier management, purchase orders, inventory history, and reporting.
-
-## ✨ Key Features
-
-### 📊 Dashboard
-- Centralized inventory overview.
-- Quick access to important inventory information.
-- Summary of stock-related activities.
-
-### 📦 Product Management
-- Add, view, update, and manage products.
-- Maintain product details and SKU information.
-- Track available quantities and minimum stock levels.
-
-### 🔄 Stock Management
-- Record stock-in and stock-out operations.
-- Update product quantities.
-- Maintain inventory movement records.
-
-### ⚠️ Low-Stock Alerts
-- Identify products that reach or fall below their minimum stock levels.
-- Monitor inventory that requires replenishment.
-
-### 🚚 Supplier Management
-- Add and manage supplier information.
-- Maintain supplier contact details.
-- Associate suppliers with purchase orders.
-
-### 📋 Purchase Order Management
-- Create and manage purchase orders.
-- Associate orders with suppliers and products.
-- Track purchase order information and status.
-
-### 📜 Inventory History
-- Maintain a record of stock movements.
-- View previous inventory transactions.
-- Track changes in stock quantities.
-
-### 📈 Inventory Reports
-- View inventory-related reports.
-- Export supported inventory data to CSV.
-
-### 🔐 Authentication and Security
-- User registration and login.
-- Password hashing using bcrypt.
-- JWT-based authentication using HTTP-only cookies.
-- Protected API endpoints.
-- Authentication rate limiting and request-origin protection.
-
-### 👥 Multi-User Workspace Isolation
-- Each user has an independent inventory workspace.
-- Users can access only their own products, suppliers, purchase orders, and stock movements.
-- Database queries are scoped to the authenticated user.
-- Compound unique indexes help enforce user-specific product SKU and supplier email uniqueness.
-
-## 🛠️ Technology Stack
-
-| Category | Technologies |
-|---|---|
-| Frontend | React.js, Vite |
-| Backend | Node.js, Express.js |
-| Database | MongoDB Atlas |
-| ODM | Mongoose |
-| Authentication | JWT, bcrypt |
-| API | REST API |
-| Styling | CSS |
-| Version Control | Git, GitHub |
-| Frontend Deployment | Vercel |
-| Backend Deployment | Render |
-| Development Assistance | AI-assisted development tools |
-
-## 🏗️ System Architecture
-
-StockPulse follows a client-server architecture.
-
-1. **Frontend:** React provides the user interface and communicates with the backend.
-2. **Backend:** Node.js and Express.js handle API requests, authentication, and business logic.
-3. **Database:** MongoDB Atlas stores user accounts and inventory-related records.
-4. **Authentication:** JWT-based sessions protect private application routes and API endpoints.
-
-```text
-             User
-              |
-              v
-       React Frontend
-              |
-              v
-       Express REST API
-              |
-       Authentication
-              |
-              v
-        Mongoose ODM
-              |
-              v
-        MongoDB Atlas
-```
-
-## 🔒 Data Security and User Isolation
-
-The application implements user-level data separation.
-
-- Inventory records are associated with their respective user accounts.
-- Protected routes require authentication.
-- Database operations use the authenticated user's ID.
-- Product SKU uniqueness is enforced per user.
-- Supplier email uniqueness is enforced per user.
-- Existing inventory records were migrated and verified against their respective user accounts.
-
-## 📸 Application Screenshots
-
-The following screenshots demonstrate the main features and user interface of StockPulse.
+## Key Features
 
 ### 1. Dashboard
-
-![StockPulse Dashboard](screenshots/Dashboard.png)
+- Displays an overview of inventory activities.
+- Provides quick access to important inventory information.
+- Shows stock-related summaries.
+- Helps users monitor overall inventory status.
 
 ### 2. Product Management
+- Add and manage inventory products.
+- Store product names, SKU information, quantities, and minimum stock levels.
+- Update and maintain product details.
+- Enforce unique product SKUs within each user's workspace.
 
-![StockPulse Products](screenshots/Products.png)
+### 3. Stock Management
+- Record stock-in operations.
+- Record stock-out operations.
+- Update product quantities based on stock movements.
+- Maintain inventory transaction records.
+- Support inventory quantity tracking.
 
-### 3. Stock Movements
+### 4. Low-Stock Alerts
+- Identify products that reach or fall below their minimum stock levels.
+- Display products that require replenishment.
+- Help users monitor inventory shortages.
+- Support better stock planning.
 
-![Stock Movements](screenshots/Stock_movements.png)
+### 5. Supplier Management
+- Add and manage supplier information.
+- Store supplier contact details.
+- Maintain supplier records.
+- Enforce supplier email uniqueness within each user's workspace.
 
-### 4. Supplier Management
+### 6. Purchase Order Management
+- Create purchase orders associated with suppliers.
+- Include products and quantities in purchase orders.
+- Manage purchase order information and status.
+- Organize inventory replenishment activities.
 
-![StockPulse Suppliers](screenshots/Suppliers.png)
-
-### 5. Inventory History
-
-![Inventory History](screenshots/Inventory_history.png)
-
-### 6. Low-Stock Alerts
-
-![Low Stock Alerts](screenshots/Low_stock_alerts.png)
-
-### 7. Purchase Orders
-
-![Purchase Orders](screenshots/Purchase_orders.png)
+### 7. Inventory History
+- Maintain records of stock-in and stock-out transactions.
+- Track inventory movement information.
+- Store related product and transaction details.
+- Provide visibility into previous inventory activities.
 
 ### 8. Inventory Reports
+- Display inventory-related reporting information.
+- Review inventory summaries.
+- Export supported inventory information to CSV.
+- Help users understand current stock conditions.
 
-![Inventory Reports](screenshots/Inventory_reports.png)
+### 9. User Authentication
+- Support user registration and login.
+- Authenticate users through JWT-based sessions.
+- Hash passwords using bcrypt.
+- Protect private application routes and API endpoints.
+- Support secure logout functionality.
 
-## 🚀 Live Application
+### 10. Multi-User Workspace Isolation
+- Provide independent inventory workspaces for registered users.
+- Associate inventory records with their respective user accounts.
+- Restrict users to accessing their own products, suppliers, purchase orders, and stock movements.
+- Apply user-specific database queries.
+- Maintain user-level data separation.
 
-- **Frontend:** https://stock-pulse-mern.vercel.app/
-- **Backend:** https://stockpulse-api-z71q.onrender.com
-- **GitHub Repository:** https://github.com/Manasvi2k/StockPulse-MERN
+## Technology Stack
 
-## 💻 Local Installation and Setup
+### Frontend
+- React.js
+- JavaScript
+- HTML5
+- CSS3
+- Vite
 
-Follow these steps to run StockPulse on your local machine.
+### Backend
+- Node.js
+- Express.js
 
-### Prerequisites
+### Database
+- MongoDB Atlas
+- Mongoose
 
-- Node.js and npm
-- MongoDB Atlas account or a local MongoDB instance
+### Authentication and Security
+- JSON Web Token (JWT)
+- bcrypt
+- HTTP-only cookies
+- CORS
+- Express Rate Limit
+- Request-origin protection
+- Protected API routes
+
+### Development and Testing Tools
+- Visual Studio Code
 - Git
+- GitHub
+- Postman
+- Node.js testing tools
+- AI-assisted development tools
 
-### 1. Clone the Repository
+### Deployment
+- Vercel – Frontend hosting
+- Render – Backend hosting
+- MongoDB Atlas – Database hosting
 
-```bash
-git clone https://github.com/Manasvi2k/StockPulse-MERN.git
-cd StockPulse-MERN
+## Application Architecture
+
+StockPulse follows a structured client-server architecture.
+
+**Frontend:** React provides the user interface and communicates with backend REST APIs.
+
+**Backend:** Node.js and Express.js handle API requests, authentication, validation, and inventory business logic.
+
+**Database:** MongoDB stores user accounts, products, suppliers, purchase orders, and stock movement records.
+
+**Authentication:** JWT-based authentication using HTTP-only cookies protects private application operations.
+
+**Data Isolation:** User-specific database queries ensure that inventory information remains separated between accounts.
+
+```text
+                  User
+                   |
+                   v
+             React Frontend
+                   |
+                   v
+             Express REST API
+                   |
+          Authentication Layer
+                   |
+                   v
+             Business Logic
+                   |
+                   v
+              Mongoose ODM
+                   |
+                   v
+              MongoDB Atlas
 ```
 
-### 2. Backend Setup
+## Database Design and Data Isolation
 
-```bash
-cd server
-npm install
-```
+StockPulse uses MongoDB collections to organize inventory information.
 
-Create a `.env` file inside the `server` directory using the provided `.env.example` as a reference.
+The main data models include:
 
-Configure the required environment variables with your own values. Do not commit your `.env` file.
+| Model | Purpose |
+|---|---|
+| User | Stores registered user accounts |
+| Product | Stores product and stock information |
+| Supplier | Stores supplier information |
+| PurchaseOrder | Stores purchase order details |
+| StockMovement | Maintains stock-in and stock-out history |
 
-Start the backend:
+### User-Level Data Isolation
 
-```bash
-npm start
-```
+The application implements user-specific inventory ownership.
 
-### 3. Frontend Setup
+- Each inventory record is associated with a user account.
+- Protected API routes identify the authenticated user.
+- Database queries are scoped using the authenticated user's ID.
+- Users cannot access inventory records belonging to other users.
+- Compound unique indexes enforce product SKU uniqueness and supplier email uniqueness per user.
 
-Open another terminal:
+Existing inventory records were migrated to their respective user accounts and verified to ensure that ownership information was maintained.
 
-```bash
-cd client
-npm install
-```
-
-Create a `.env` file inside the `client` directory using `client/.env.example` as a reference.
-
-Configure the backend API URL as required.
-
-Start the frontend:
-
-```bash
-npm run dev
-```
-
-Open the local URL displayed by Vite in your browser.
-
-## 🧪 Testing and Verification
-
-The backend API tests were executed successfully.
-
-**Test results:**
-- Total tests: 5
-- Passed: 5
-- Failed: 0
-
-The tests cover:
-
-- Backend health check and database connection.
-- Rejection of unauthenticated protected API requests.
-- Registration validation.
-- Login validation.
-- Authentication requirements for account endpoints.
-
-Additional manual verification was performed for multi-user workspace isolation to confirm that users cannot view one another's inventory records.
-
-## 📁 Project Structure
+## Project Structure
 
 ```text
 StockPulse-MERN/
@@ -255,6 +181,9 @@ StockPulse-MERN/
 ├── client/
 │   ├── public/
 │   ├── src/
+│   │   ├── components/
+│   │   ├── assets/
+│   │   └── ...
 │   ├── .env.example
 │   └── package.json
 │
@@ -262,7 +191,8 @@ StockPulse-MERN/
 │   ├── src/
 │   │   ├── models/
 │   │   ├── routes/
-│   │   └── server.js
+│   │   ├── server.js
+│   │   └── ...
 │   ├── scripts/
 │   ├── test/
 │   ├── .env.example
@@ -281,36 +211,260 @@ StockPulse-MERN/
 └── README.md
 ```
 
-## 📚 Learning Outcomes
+## Application Screenshots
 
-Developing StockPulse provided practical experience in:
+The following screenshots demonstrate the major modules and user interface of StockPulse.
 
-- Building a full-stack MERN application.
-- Developing REST APIs using Node.js and Express.js.
-- Designing MongoDB schemas and database relationships.
-- Implementing authentication and authorization.
-- Managing user-specific data and workspace isolation.
-- Integrating frontend and backend applications.
-- Testing backend APIs.
-- Deploying applications using Vercel and Render.
-- Using Git and GitHub for version control.
-- Debugging and improving a real-world application.
+### 1. Dashboard Overview
 
-## 🔮 Future Enhancements
+![StockPulse Dashboard](screenshots/Dashboard.png)
 
-- Advanced inventory analytics and visualizations.
-- Automated purchase order notifications.
-- Barcode scanning and product identification.
-- Enhanced reporting and downloadable reports.
-- Additional role-based access controls.
-- More comprehensive automated testing.
+### 2. Product Management
 
-## 👩‍💻 Development
+![Product Management](screenshots/Products.png)
 
-StockPulse was developed as a practical full-stack project to apply software development concepts to a real-world inventory management problem.
+### 3. Stock Movements
 
-AI-assisted development tools were used as supplementary aids during implementation, debugging, and documentation. The project was tested and verified through API tests and manual application workflows.
+![Stock Movements](screenshots/Stock_movements.png)
 
-## 📄 License
+### 4. Supplier Management
 
-This project is currently intended for educational and portfolio demonstration purposes.
+![Supplier Management](screenshots/Suppliers.png)
+
+### 5. Inventory History
+
+![Inventory History](screenshots/Inventory_history.png)
+
+### 6. Low-Stock Alerts
+
+![Low Stock Alerts](screenshots/Low_stock_alerts.png)
+
+### 7. Purchase Order Management
+
+![Purchase Orders](screenshots/Purchase_orders.png)
+
+### 8. Inventory Reports
+
+![Inventory Reports](screenshots/Inventory_reports.png)
+
+## Installation and Setup
+
+### Prerequisites
+
+Install the following before running the application:
+
+- Node.js
+- npm
+- MongoDB Atlas account or local MongoDB instance
+- Git
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Manasvi2k/StockPulse-MERN.git
+cd StockPulse-MERN
+```
+
+### 2. Backend Setup
+
+```bash
+cd server
+npm install
+```
+
+Create a `.env` file inside the `server` folder using `server/.env.example` as a reference.
+
+Configure the required environment variables:
+
+```env
+PORT=5000
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_secure_jwt_secret
+```
+
+Use your own secure credentials and the variable names required by the application. Never upload the `.env` file to GitHub.
+
+Start the backend:
+
+```bash
+npm start
+```
+
+The backend runs at:
+
+```text
+http://localhost:5000
+```
+
+### 3. Frontend Setup
+
+Open another terminal:
+
+```bash
+cd client
+npm install
+```
+
+Create a `.env` file inside the `client` folder using `client/.env.example` as a reference.
+
+Configure the frontend API URL according to the backend configuration.
+
+Start the frontend:
+
+```bash
+npm run dev
+```
+
+The frontend runs at:
+
+```text
+http://localhost:5173
+```
+
+### 4. Backend Testing
+
+Open the server directory and run:
+
+```bash
+npm test
+```
+
+### 5. Frontend Development Build
+
+Open the client directory and run:
+
+```bash
+npm run build
+```
+
+## API Modules
+
+The backend provides REST API functionality for the application's inventory operations.
+
+| Module | API Prefix |
+|---|---|
+| Authentication | `/api/auth` |
+| Products | `/api/products` |
+| Suppliers | `/api/suppliers` |
+| Purchase Orders | `/api/purchase-orders` |
+| Stock Management | `/api/stock` |
+| Inventory History | `/api/history` |
+
+The API endpoints are protected where authentication is required.
+
+*Note: API prefixes should be checked against the current backend route definitions before documenting additional endpoints.*
+
+## Authentication and Security
+
+StockPulse implements several security mechanisms to protect user accounts and inventory data.
+
+- JWT-based authentication.
+- Password hashing using bcrypt.
+- HTTP-only authentication cookies.
+- Protected API routes.
+- User-specific resource ownership checks.
+- CORS configuration.
+- Request-origin protection.
+- Authentication rate limiting.
+- Environment variables for sensitive configuration.
+- User-scoped database queries.
+
+These mechanisms help prevent unauthorized access and maintain separation between individual user workspaces.
+
+## Testing and Validation
+
+Backend API testing was performed to verify important authentication and application behaviors.
+
+### Automated Test Results
+
+| Test Case | Result |
+|---|---|
+| Backend health check and database connection | Passed |
+| Unauthenticated protected API request rejection | Passed |
+| Invalid registration name validation | Passed |
+| Invalid login validation | Passed |
+| Account endpoint without a session | Passed |
+
+**Test Summary:**
+- Total tests: 5
+- Passed: 5
+- Failed: 0
+
+### Manual Verification
+
+The following workflows were also verified:
+
+- Existing inventory data remained available to its original user.
+- A separate user account started with an independent workspace.
+- A product created by one user was not visible to another user.
+- User-specific inventory ownership was verified after migration.
+
+## AI-Assisted Development
+
+AI-assisted development tools were used as supplementary aids during implementation, debugging, and code review.
+
+The development process included:
+
+### Activity 1: Backend API Development
+- Reviewed backend API structure.
+- Assisted with implementation and debugging of server-side functionality.
+- Examined request validation and API behavior.
+
+### Activity 2: Authentication and Security
+- Reviewed JWT-based authentication.
+- Examined password hashing and cookie-based sessions.
+- Reviewed protected API routes and security controls.
+
+### Activity 3: Database and Workspace Isolation
+- Reviewed MongoDB models and ownership fields.
+- Examined user-specific database queries.
+- Verified inventory ownership and workspace separation.
+
+### Activity 4: Testing and Deployment Preparation
+- Assisted with backend test development and debugging.
+- Reviewed application configuration.
+- Prepared environment example files.
+- Supported production deployment preparation.
+
+The generated suggestions were reviewed against the application code and tested through available API and manual verification workflows.
+
+## Current Limitations
+
+- Automated backend testing currently covers selected authentication and health-check scenarios rather than every application module.
+- Frontend automated component and integration testing can be expanded.
+- Additional validation can be introduced across inventory operations.
+- Reporting and analytics capabilities can be enhanced.
+- More comprehensive audit logging can be introduced.
+- Additional role-based permissions can be implemented.
+
+## Future Enhancements
+
+- Introduce comprehensive automated backend API tests.
+- Add frontend component and integration testing.
+- Implement barcode scanning for product identification.
+- Add automated low-stock notifications.
+- Improve inventory forecasting and analytics.
+- Introduce advanced role-based access controls.
+- Enhance downloadable reports.
+- Add supplier performance analytics.
+- Improve audit logging and inventory activity monitoring.
+
+## Conclusion
+
+StockPulse provides a centralized inventory management solution for managing products, stock movements, suppliers, purchase orders, low-stock alerts, and inventory reports.
+
+The application demonstrates how MERN stack technologies can be used to build a practical full-stack business application with authentication, database management, REST API integration, and user-level data isolation.
+
+The project provided practical experience in developing and deploying a full-stack application, implementing secure authentication, designing database models, testing APIs, and managing source code through Git and GitHub.
+
+## Live Application
+
+**Frontend:** https://stock-pulse-mern.vercel.app/
+
+**Backend:** https://stockpulse-api-z71q.onrender.com
+
+**GitHub Repository:** https://github.com/Manasvi2k/StockPulse-MERN
+
+## Development Status
+
+StockPulse is deployed and available for demonstration. Development and improvements are ongoing.
